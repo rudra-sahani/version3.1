@@ -1,0 +1,736 @@
+@import "tailwindcss";
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&display=swap');
+
+/* ==========================================================================
+   VERIREVIEW AI EXPERIENCE 3.0 — GLOBAL DESIGN SYSTEM TOKENS & UTILITIES
+   Specification: Phase 1 Global Design System Foundation
+   Inspired by: Linear, Vercel, Stripe Dashboard, Notion & GitHub Enterprise
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------------
+     1. COLOR SYSTEM TOKENS
+     ------------------------------------------------------------------------ */
+  /* Brand Accents */
+  --color-brand-primary: #51E2F5;       /* Primary Accent: Cyan Ice */
+  --color-brand-secondary: #9DF9EF;     /* Secondary Accent: Pale Mint */
+  --color-brand-surface: #EDF7F6;       /* Surface Light Tint */
+  --color-brand-highlight: #FFA8BE;     /* Coral Pink Highlight */
+  --color-brand-neutral: #A28089;       /* Warm Taupe/Slate Structure */
+
+  /* Surface Hierarchy (Dark Enterprise Surface Canvas) */
+  --color-bg-app: #080C14;              /* Depth Layer 0: Root App Canvas */
+  --color-bg-surface: #0E1626;          /* Depth Layer 1: Structural Surface */
+  --color-nav-bg: rgba(14, 22, 38, 0.92); /* Nav Surface Background */
+  --color-bg-card: #131F33;             /* Depth Layer 2: Card Container */
+  --color-bg-elevated: #182842;         /* Depth Layer 3: Elevated Module */
+  --color-bg-elevated-hover: #1E304D;   /* Depth Layer 3 Hover */
+  --color-bg-overlay: rgba(8, 12, 20, 0.85); /* Depth Layer 4: Overlay Backdrop */
+
+  /* Light Surface Tokens */
+  --color-bg-surface-light: #F7F9FC;      /* light section background */
+  --color-bg-card-light: #FFFFFF;         /* card background on light sections */
+  --color-text-on-light-primary: #0B1220; /* high-contrast heading text on light bg */
+  --color-text-on-light-secondary: #4B5566; /* body text on light bg */
+  --color-border-on-light: rgba(11, 18, 32, 0.08);
+  --color-highlight-marker: #FFA8BE;      /* reuse existing brand-highlight coral for text highlight */
+  --color-highlight-marker-text: #3D0F1C; /* dark text color to sit on top of the highlight marker */
+
+  /* Neutral Text Hierarchy */
+  --color-text-primary: #F8FAFC;        /* 100% High Contrast Text */
+  --color-text-secondary: #CBD5E1;      /* 80% Body Text */
+  --color-text-muted: #94A3B8;          /* 60% Secondary Subtext */
+  --color-text-subtle: #64748B;         /* 40% Metadata / Captions */
+  --color-text-inverse: #080C14;        /* Dark Text on Bright Elements */
+
+  /* Structural UI Borders */
+  --color-border-subtle: rgba(162, 128, 137, 0.18);
+  --color-border-strong: rgba(162, 128, 137, 0.35);
+  --color-border-accent: rgba(81, 226, 245, 0.3);
+  --color-border-hover: rgba(81, 226, 245, 0.5);
+
+  /* Interactive States */
+  --color-interactive-primary: #51E2F5;
+  --color-interactive-hover: #38D6EB;
+  --color-interactive-active: #22C7E0;
+  
+  /* Status & Sentiment Tokens */
+  --color-status-success: #10B981;
+  --color-status-success-bg: rgba(16, 185, 129, 0.12);
+  --color-status-success-border: rgba(16, 185, 129, 0.3);
+
+  --color-status-warning: #F59E0B;
+  --color-status-warning-bg: rgba(245, 158, 11, 0.12);
+  --color-status-warning-border: rgba(245, 158, 11, 0.3);
+
+  --color-status-error: #EF4444;
+  --color-status-error-bg: rgba(239, 68, 68, 0.12);
+  --color-status-error-border: rgba(239, 68, 68, 0.3);
+
+  --color-status-info: #51E2F5;
+  --color-status-info-bg: rgba(81, 226, 245, 0.12);
+  --color-status-info-border: rgba(81, 226, 245, 0.3);
+
+  /* Glass Surface Tokens */
+  --glass-bg-l1: rgba(19, 31, 51, 0.45);
+  --glass-bg-l2: rgba(19, 31, 51, 0.65);
+  --glass-bg-l3: rgba(24, 40, 66, 0.82);
+  --glass-bg-l4: rgba(24, 40, 66, 0.94);
+
+  --glass-blur-l1: 8px;
+  --glass-blur-l2: 12px;
+  --glass-blur-l3: 16px;
+  --glass-blur-l4: 24px;
+
+  --glass-border-l1: rgba(255, 255, 255, 0.08);
+  --glass-border-l2: rgba(81, 226, 245, 0.16);
+  --glass-border-l3: rgba(81, 226, 245, 0.28);
+  --glass-border-l4: rgba(81, 226, 245, 0.45);
+
+  /* ------------------------------------------------------------------------
+     2. TYPOGRAPHY TOKENS
+     ------------------------------------------------------------------------ */
+  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --text-xs: 0.75rem;     /* 12px */
+  --text-sm: 0.875rem;    /* 14px */
+  --text-base: 1rem;      /* 16px */
+  --text-lg: 1.125rem;    /* 18px */
+  --text-xl: 1.25rem;     /* 20px */
+  --text-2xl: 1.5rem;     /* 24px */
+  --text-3xl: 1.875rem;   /* 30px */
+  --text-4xl: 2.25rem;    /* 36px */
+  --text-5xl: 3rem;       /* 48px */
+
+  --tracking-tight: -0.025em;
+  --tracking-normal: -0.01em;
+  --tracking-wide: 0.05em;
+
+  /* ------------------------------------------------------------------------
+     3. RADIUS SCALE TOKENS
+     ------------------------------------------------------------------------ */
+  --radius-xs: 0.25rem;   /* 4px */
+  --radius-sm: 0.375rem;  /* 6px */
+  --radius-md: 0.5rem;    /* 8px */
+  --radius-lg: 0.75rem;   /* 12px */
+  --radius-xl: 1rem;      /* 16px */
+  --radius-2xl: 1.25rem;  /* 20px */
+  --radius-full: 9999px;
+
+  /* ------------------------------------------------------------------------
+     4. SPACING SCALE TOKENS
+     ------------------------------------------------------------------------ */
+  --space-0_5: 0.125rem; /* 2px */
+  --space-1: 0.25rem;    /* 4px */
+  --space-2: 0.5rem;     /* 8px */
+  --space-3: 0.75rem;    /* 12px */
+  --space-4: 1rem;       /* 16px */
+  --space-5: 1.25rem;    /* 20px */
+  --space-6: 1.5rem;     /* 24px */
+  --space-8: 2rem;       /* 32px */
+  --space-10: 2.5rem;    /* 40px */
+  --space-12: 3rem;      /* 48px */
+  --space-16: 4rem;      /* 64px */
+  --space-20: 5rem;      /* 80px */
+  --space-24: 6rem;      /* 96px */
+
+  /* ------------------------------------------------------------------------
+     5. SHADOW & ELEVATION TOKENS
+     ------------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.45), 0 2px 4px -1px rgba(0, 0, 0, 0.25);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.55), 0 4px 6px -2px rgba(0, 0, 0, 0.35);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.65), 0 10px 10px -5px rgba(0, 0, 0, 0.4);
+  --shadow-glow-cyan: 0 0 24px -2px rgba(81, 226, 245, 0.3);
+  --shadow-glow-mint: 0 0 24px -2px rgba(157, 249, 239, 0.3);
+  --shadow-glow-pink: 0 0 24px -2px rgba(255, 168, 190, 0.3);
+  --shadow-inset-light: inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+
+  /* ------------------------------------------------------------------------
+     6. MOTION & TIMING TOKENS
+     ------------------------------------------------------------------------ */
+  --duration-instant: 80ms;
+  --duration-fast: 150ms;
+  --duration-smooth: 250ms;
+  --duration-slow: 350ms;
+  --duration-cinematic: 700ms;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ------------------------------------------------------------------------
+     7. Z-INDEX LAYERING SCALE
+     ------------------------------------------------------------------------ */
+  --z-base: 0;
+  --z-card: 10;
+  --z-sticky: 30;
+  --z-dropdown: 40;
+  --z-header: 50;
+  --z-drawer: 60;
+  --z-modal: 70;
+  --z-toast: 80;
+}
+
+:root[data-theme='light'] {
+  --color-bg-app: #F7F9FC;
+  --color-bg-surface: #FFFFFF;
+  --color-nav-bg: rgba(255, 255, 255, 0.98);
+  --color-bg-card: #FFFFFF;
+  --color-bg-elevated: #F1F4F9;
+  --color-bg-elevated-hover: #E7ECF3;
+  --color-bg-overlay: rgba(247, 249, 252, 0.85);
+
+  --color-text-primary: #0B1220;
+  --color-text-secondary: #364152;
+  --color-text-muted: #667085;
+  --color-text-subtle: #98A2B3;
+  --color-text-inverse: #FFFFFF;
+
+  --color-border-subtle: rgba(11, 18, 32, 0.08);
+  --color-border-strong: rgba(11, 18, 32, 0.16);
+  --color-border-accent: rgba(81, 226, 245, 0.4);
+  --color-border-hover: rgba(81, 226, 245, 0.6);
+
+  --glass-bg-l1: rgba(255, 255, 255, 0.65);
+  --glass-bg-l2: rgba(255, 255, 255, 0.80);
+  --glass-bg-l3: rgba(255, 255, 255, 0.90);
+  --glass-bg-l4: rgba(255, 255, 255, 0.96);
+
+  --glass-border-l1: rgba(11, 18, 32, 0.06);
+  --glass-border-l2: rgba(11, 18, 32, 0.12);
+  --glass-border-l3: rgba(11, 18, 32, 0.18);
+  --glass-border-l4: rgba(11, 18, 32, 0.25);
+
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 10px 10px -5px rgba(0, 0, 0, 0.06);
+}
+
+/* ==========================================================================
+   GLOBAL RESET & BASE TYPOGRAPHY
+   ========================================================================== */
+
+@layer base {
+  *, ::before, ::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-body);
+    background-color: var(--color-bg-app);
+    color: var(--color-text-primary);
+    line-height: 1.5;
+    letter-spacing: var(--tracking-normal);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    letter-spacing: var(--tracking-tight);
+    color: var(--color-text-primary);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Custom Scrollbar for Enterprise Density */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(14, 22, 38, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(162, 128, 137, 0.35);
+  border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(81, 226, 245, 0.6);
+}
+
+/* ==========================================================================
+   GLASS SYSTEM UTILITIES
+   ========================================================================== */
+
+.glass-level-1 {
+  background-color: var(--glass-bg-l1);
+  backdrop-filter: blur(var(--glass-blur-l1));
+  -webkit-backdrop-filter: blur(var(--glass-blur-l1));
+  border: 1px solid var(--glass-border-l1);
+  box-shadow: var(--shadow-sm);
+}
+
+.glass-level-2 {
+  background-color: var(--glass-bg-l2);
+  backdrop-filter: blur(var(--glass-blur-l2));
+  -webkit-backdrop-filter: blur(var(--glass-blur-l2));
+  border: 1px solid var(--glass-border-l2);
+  box-shadow: var(--shadow-md);
+}
+
+.glass-level-3 {
+  background-color: var(--glass-bg-l3);
+  backdrop-filter: blur(var(--glass-blur-l3));
+  -webkit-backdrop-filter: blur(var(--glass-blur-l3));
+  border: 1px solid var(--glass-border-l3);
+  box-shadow: var(--shadow-lg);
+}
+
+.glass-level-4 {
+  background-color: var(--glass-bg-l4);
+  backdrop-filter: blur(var(--glass-blur-l4));
+  -webkit-backdrop-filter: blur(var(--glass-blur-l4));
+  border: 1px solid var(--glass-border-l4);
+  box-shadow: var(--shadow-glow-cyan);
+}
+
+.glass-panel {
+  background-color: rgba(19, 31, 51, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.glass-card-interactive {
+  background-color: rgba(19, 31, 51, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  transition: all var(--duration-fast) var(--ease-out-expo);
+}
+
+.glass-card-interactive:hover {
+  background-color: rgba(24, 40, 66, 0.75);
+  border-color: var(--color-border-accent);
+  box-shadow: var(--shadow-glow-cyan);
+  transform: translateY(-2px);
+}
+
+/* ==========================================================================
+   ENTERPRISE CARD UTILITIES
+   ========================================================================== */
+
+.enterprise-card {
+  background-color: var(--color-bg-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  transition: border-color var(--duration-fast) var(--ease-out-expo), box-shadow var(--duration-fast) var(--ease-out-expo), transform var(--duration-fast) var(--ease-out-expo);
+}
+
+.enterprise-card:hover {
+  border-color: var(--color-border-strong);
+}
+
+.enterprise-card-interactive {
+  background-color: var(--color-bg-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: all var(--duration-fast) var(--ease-out-expo);
+}
+
+.enterprise-card-interactive:hover {
+  border-color: var(--color-border-accent);
+  box-shadow: var(--shadow-glow-cyan);
+  transform: translateY(-1px);
+}
+
+/* ==========================================================================
+   GLOW & BORDER UTILITIES
+   ========================================================================== */
+
+.glow-border-cyan {
+  border: 1px solid rgba(81, 226, 245, 0.4);
+  box-shadow: var(--shadow-glow-cyan);
+}
+
+.glow-border-mint {
+  border: 1px solid rgba(157, 249, 239, 0.4);
+  box-shadow: var(--shadow-glow-mint);
+}
+
+.glow-border-pink {
+  border: 1px solid rgba(255, 168, 190, 0.4);
+  box-shadow: var(--shadow-glow-pink);
+}
+
+.animated-border-glow {
+  position: relative;
+}
+
+.animated-border-glow::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(81, 226, 245, 0.6), transparent 50%, rgba(157, 249, 239, 0.6));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   GRADIENT TEXT & BACKGROUND OVERLAYS
+   ========================================================================== */
+
+.gradient-text-cyan {
+  background: linear-gradient(135deg, #FFFFFF 0%, #51E2F5 60%, #9DF9EF 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gradient-text-mint {
+  background: linear-gradient(135deg, #FFFFFF 0%, #9DF9EF 70%, #51E2F5 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gradient-text-pink {
+  background: linear-gradient(135deg, #FFFFFF 0%, #FFA8BE 70%, #51E2F5 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gradient-text-silver {
+  background: linear-gradient(180deg, #FFFFFF 0%, #94A3B8 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.bg-enterprise-radial {
+  background: radial-gradient(circle at 50% 0%, rgba(81, 226, 245, 0.08) 0%, rgba(157, 249, 239, 0.03) 35%, transparent 70%);
+}
+
+.bg-hero-glow {
+  background: radial-gradient(800px circle at 50% -100px, rgba(81, 226, 245, 0.14), transparent 80%);
+}
+
+.bg-grid-pattern {
+  background-image: linear-gradient(to right, rgba(162, 128, 137, 0.06) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(162, 128, 137, 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.bg-dots-pattern {
+  background-image: radial-gradient(rgba(81, 226, 245, 0.12) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.bg-noise-overlay {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
+  background-size: 4px 4px;
+}
+
+/* ==========================================================================
+   LAYOUT & CONTAINER UTILITIES
+   ========================================================================== */
+
+.section-container {
+  width: 100%;
+  max-width: 80rem; /* 1280px */
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+@media (min-width: 640px) {
+  .section-container {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .section-container {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}
+
+.container-wide {
+  max-width: 90rem; /* 1440px */
+}
+
+.container-narrow {
+  max-width: 48rem; /* 768px */
+}
+
+/* ==========================================================================
+   INTERACTIVE HOVER & FOCUS UTILITIES
+   ========================================================================== */
+
+.focus-ring {
+  outline: none;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+.hover-lift {
+  transition: transform var(--duration-fast) var(--ease-out-expo);
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+}
+
+.hover-glow {
+  transition: box-shadow var(--duration-fast) var(--ease-out-expo);
+}
+
+.hover-glow:hover {
+  box-shadow: var(--shadow-glow-cyan);
+}
+
+.hover-brighten {
+  transition: filter var(--duration-fast) var(--ease-out-expo);
+}
+
+.hover-brighten:hover {
+  filter: brightness(1.15);
+}
+
+/* ==========================================================================
+   BADGE & BUTTON FOUNDATION UTILITIES
+   ========================================================================== */
+
+.badge-cyan {
+  background-color: rgba(81, 226, 245, 0.12);
+  color: #51E2F5;
+  border: 1px solid rgba(81, 226, 245, 0.3);
+  font-family: var(--font-display);
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  padding: 0.25rem 0.625rem;
+  font-size: var(--text-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.badge-mint {
+  background-color: rgba(157, 249, 239, 0.12);
+  color: #9DF9EF;
+  border: 1px solid rgba(157, 249, 239, 0.3);
+  font-family: var(--font-display);
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  padding: 0.25rem 0.625rem;
+  font-size: var(--text-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.badge-pink {
+  background-color: rgba(255, 168, 190, 0.12);
+  color: #FFA8BE;
+  border: 1px solid rgba(255, 168, 190, 0.3);
+  font-family: var(--font-display);
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  padding: 0.25rem 0.625rem;
+  font-size: var(--text-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.badge-neutral {
+  background-color: rgba(162, 128, 137, 0.12);
+  color: #D1C5C8;
+  border: 1px solid rgba(162, 128, 137, 0.25);
+  font-family: var(--font-display);
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  padding: 0.25rem 0.625rem;
+  font-size: var(--text-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.btn-primary {
+  background-color: var(--color-brand-primary);
+  color: #080C14;
+  font-family: var(--font-display);
+  font-weight: 700;
+  border-radius: var(--radius-md);
+  padding: 0.5rem 1.25rem;
+  font-size: var(--text-sm);
+  transition: all var(--duration-fast) var(--ease-out-expo);
+  box-shadow: 0 0 12px rgba(81, 226, 245, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  border: none;
+}
+
+.btn-primary:hover {
+  background-color: var(--color-interactive-hover);
+  box-shadow: 0 0 20px rgba(81, 226, 245, 0.45);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active {
+  background-color: var(--color-interactive-active);
+  transform: translateY(0);
+}
+
+.btn-secondary {
+  background-color: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-strong);
+  font-family: var(--font-display);
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  padding: 0.5rem 1.25rem;
+  font-size: var(--text-sm);
+  transition: all var(--duration-fast) var(--ease-out-expo);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background-color: #1E304D;
+  border-color: var(--color-border-accent);
+  color: #FFFFFF;
+}
+
+.btn-outline {
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-subtle);
+  font-family: var(--font-display);
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  padding: 0.5rem 1.25rem;
+  font-size: var(--text-sm);
+  transition: all var(--duration-fast) var(--ease-out-expo);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.btn-outline:hover {
+  border-color: var(--color-border-strong);
+  color: #F8FAFC;
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+/* ==========================================================================
+   KEYFRAME ANIMATIONS & MICRO-MOTION UTILITIES
+   ========================================================================== */
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.04); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes floatHardware {
+  0%, 100% { transform: translateY(0px) rotateX(0deg); }
+  50% { transform: translateY(-8px) rotateX(1deg); }
+}
+
+.animate-fade-in {
+  animation: fadeIn var(--duration-smooth) var(--ease-out-expo) forwards;
+}
+
+.animate-slide-in-up {
+  animation: slideInUp var(--duration-slow) var(--ease-out-expo) forwards;
+}
+
+.animate-slide-in-right {
+  animation: slideInRight var(--duration-smooth) var(--ease-out-expo) forwards;
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 2.5s infinite var(--ease-in-out);
+}
+
+.animate-float-hardware {
+  animation: floatHardware 6s infinite var(--ease-in-out);
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, rgba(19, 31, 51, 0.6) 25%, rgba(24, 40, 66, 0.8) 50%, rgba(19, 31, 51, 0.6) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.8s infinite;
+  border-radius: var(--radius-sm);
+}
+
+/* ==========================================================================
+   ACCESSIBILITY & REDUCED MOTION
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .glass-level-1,
+  .glass-level-2,
+  .glass-level-3,
+  .glass-level-4,
+  .glass-panel,
+  .glass-card-interactive {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
