@@ -15,4 +15,5 @@ export interface EvidenceNode {
   tags: string[];
   status: 'ACCEPTED' | 'REJECTED';
   rejection_reason: string | null;
+  generated_by?: string;
 }

@@ -40,15 +40,11 @@ import {
 interface PublicLandingViewProps {
   onSignIn?: () => void;
   onGetStarted?: () => void;
-  onDemoLogin?: (email: string, role: UserRole) => void;
-  onExploreDemo?: () => void;
 }
 
 export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
   onSignIn,
-  onGetStarted,
-  onDemoLogin,
-  onExploreDemo
+  onGetStarted
 }) => {
   const [activeTab, setActiveTab] = useState<'agents' | 'guardrails' | 'audit' | 'evidence'>('agents');
   const [activeRolePreview, setActiveRolePreview] = useState<'hr' | 'manager' | 'employee' | 'exec' | 'admin'>('hr');
@@ -84,14 +80,6 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
   // Hero Hardware Scroll Transformation
   const heroScale = useTransform(smoothScroll, [0, 0.2], [1, 0.96]);
   const heroOpacity = useTransform(smoothScroll, [0, 0.25], [1, 0.9]);
-
-  const handleRoleAction = (email: string, role: UserRole) => {
-    if (onDemoLogin) {
-      onDemoLogin(email, role);
-    } else if (onExploreDemo) {
-      onExploreDemo();
-    }
-  };
 
   // 1. Enterprise Real Workflow Steps
   const workflowSteps = [
@@ -278,7 +266,6 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
     hr: {
       role: 'HR_ADMIN' as UserRole,
       title: 'HR Governance Administrator',
-      email: 'hr.admin@verireview.ai',
       badge: 'HR Admin Isolation',
       color: '#51E2F5',
       description: 'Full program management capabilities: set up review cycles, manage org directories, track deadlines, monitor compliance, and inspect audit logs.',
@@ -293,7 +280,6 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
     manager: {
       role: 'MANAGER' as UserRole,
       title: 'Engineering Manager',
-      email: 'marcus.manager@verireview.ai',
       badge: 'Manager Evaluation Workspace',
       color: '#9DF9EF',
       description: 'Focused evaluation workspace: review direct reports, inspect 360° evidence citations, edit AI-synthesized drafts, and acknowledge bias warnings.',
@@ -308,7 +294,6 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
     employee: {
       role: 'EMPLOYEE' as UserRole,
       title: 'Senior Software Engineer',
-      email: 'alex.employee@verireview.ai',
       badge: 'Employee Self-Service Portal',
       color: '#FFA8BE',
       description: 'Self-service portal: complete self-assessments, submit peer feedback for colleagues, and view published reviews with transparent citation maps.',
@@ -323,7 +308,6 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
     exec: {
       role: 'HR_ADMIN' as UserRole,
       title: 'Executive / C-Suite Leader',
-      email: 'hr.admin@verireview.ai',
       badge: 'Executive Command Center',
       color: '#51E2F5',
       description: 'Strategic intelligence suite: high-level dashboard metrics, department rating distribution radar, calibration risk alerts, and turnaround analytics.',
@@ -338,7 +322,6 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
     admin: {
       role: 'OWNER' as UserRole,
       title: 'System Owner / Admin',
-      email: 'admin.owner@verireview.ai',
       badge: 'Tenant Admin & AI Control',
       color: '#9DF9EF',
       description: 'System-level administration: configure Gemini AI parameters, manage tenant settings, inspect connection health, and enforce global RBAC.',
@@ -517,7 +500,7 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
             <motion.button
               whileHover={shouldReduceMotion ? undefined : { scale: 1.02 }}
               whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
-              onClick={() => onSignIn ? onSignIn() : handleRoleAction('hr.admin@verireview.ai', 'HR_ADMIN')}
+              onClick={() => onSignIn ? onSignIn() : undefined}
               className="text-xs font-semibold px-3.5 py-2 rounded-xl bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-elevated-hover)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] hover:border-[#51E2F5]/50 transition-all cursor-pointer focus-ring"
             >
               Sign In
@@ -525,7 +508,7 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
             <motion.button
               whileHover={shouldReduceMotion ? undefined : { scale: 1.02 }}
               whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
-              onClick={() => onGetStarted ? onGetStarted() : handleRoleAction('hr.admin@verireview.ai', 'HR_ADMIN')}
+              onClick={() => onGetStarted ? onGetStarted() : undefined}
               className="bg-[#51E2F5] hover:bg-[#38cbe0] text-slate-950 font-bold text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-md shadow-[#51E2F5]/20 hover:shadow-[#51E2F5]/40 cursor-pointer focus-ring"
             >
               <span>Get Started</span>
@@ -543,7 +526,8 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
           shouldReduceMotion={shouldReduceMotion}
           heroSimTab={heroSimTab}
           setHeroSimTab={setHeroSimTab}
-          handleRoleAction={handleRoleAction}
+          onGetStarted={onGetStarted}
+          onSignIn={onSignIn}
         />
 
         {/* PROBLEM / SOLUTION SECTION (LIGHT) */}
@@ -557,7 +541,6 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
           activeRolePreview={activeRolePreview}
           setActiveRolePreview={setActiveRolePreview}
           rolePreviews={rolePreviews}
-          handleRoleAction={handleRoleAction}
         />
 
         {/* PIPELINE SECTION (DARK) */}

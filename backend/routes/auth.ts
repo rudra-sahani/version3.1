@@ -1,10 +1,12 @@
 import { Router, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { usersRepository, authRepository, auditRepository, withTransaction } from '../repositories/db.js';
+import { query } from '../repositories/pg-client.js';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import {
   hashPassword,
   verifyPassword,
+  verifyPasswordWithInfo,
   generateJWT,
   generateVerificationCode,
   generateOpaqueToken
@@ -16,6 +18,37 @@ const router = Router();
 
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_TIME_MS = 15 * 60 * 1000;
+
+const resendLimitMap = new Map<string, { count: number; resetAt: number }>();
+
+export function checkResendRateLimit(email: string): { allowed: boolean; remaining: number; resetInSec: number; max: number } {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const max = 3;
+  const key = email.toLowerCase().trim();
+
+  const record = resendLimitMap.get(key);
+  if (!record || now > record.resetAt) {
+    resendLimitMap.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, remaining: max - 1, resetInSec: Math.ceil(windowMs / 1000), max };
+  }
+
+  if (record.count >= max) {
+    return { allowed: false, remaining: 0, resetInSec: Math.ceil((record.resetAt - now) / 1000), max };
+  }
+
+  record.count += 1;
+  return { allowed: true, remaining: max - record.count, resetInSec: Math.ceil((record.resetAt - now) / 1000), max };
+}
+
+// Scheduled cleanup for expired unverified users every 15 minutes
+setInterval(async () => {
+  try {
+    await authRepository.purgeAllExpiredUnverifiedUsers();
+  } catch (err) {
+    // Suppress interval errors
+  }
+}, 15 * 60 * 1000).unref?.();
 
 async function checkLoginLockout(email: string): Promise<{ locked: boolean; message?: string }> {
   const record = await authRepository.getLoginAttempt(email.toLowerCase());
@@ -110,77 +143,132 @@ router.post('/signup', async (req, res) => {
 
   const verificationCode = generateVerificationCode();
 
-  const { newUser, verificationRecord } = await withTransaction(async (client) => {
-    const createdUser = await usersRepository.create(
-      {
-        id: userId,
-        employee_code: empCode,
-        full_name: String(full_name).trim(),
-        email: normalizedEmail,
-        role: userRole,
-        department_name: department_name || 'Engineering',
-        job_title: job_title || (userRole === 'EMPLOYEE' ? 'Software Engineer' : userRole === 'MANAGER' ? 'Engineering Manager' : 'HR Specialist'),
-        is_active: true,
-        created_at: new Date().toISOString()
+  try {
+    const { newUser, verificationRecord, emailResult } = await withTransaction(async (client) => {
+      const createdUser = await usersRepository.create(
+        {
+          id: userId,
+          employee_code: empCode,
+          full_name: String(full_name).trim(),
+          email: normalizedEmail,
+          role: userRole,
+          department_name: department_name || 'Engineering',
+          job_title: job_title || (userRole === 'EMPLOYEE' ? 'Software Engineer' : userRole === 'MANAGER' ? 'Engineering Manager' : 'HR Specialist'),
+          is_active: true,
+          created_at: new Date().toISOString()
+        },
+        client
+      );
+
+      const { hash, salt } = hashPassword(password);
+      await authRepository.createCredential(
+        {
+          userId,
+          email: normalizedEmail,
+          passwordHash: hash,
+          salt,
+          isEmailVerified: false,
+          updatedAt: new Date().toISOString()
+        },
+        client
+      );
+
+      const vRecord = await authRepository.createEmailVerification(
+        {
+          id: uuidv4(),
+          userId,
+          email: normalizedEmail,
+          code: verificationCode,
+          type: 'EMAIL_VERIFICATION',
+          expiresAt: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+          createdAt: new Date().toISOString()
+        },
+        client
+      );
+
+      const mailRes = await sendEmail({
+        to: normalizedEmail,
+        subject: 'VeriReview AI — Verify Your Email Address',
+        html: buildVerificationEmailHtml(verificationCode, String(full_name).trim()),
+        orgId: createdUser.organization_id || undefined
+      });
+
+      if (!mailRes.success) {
+        // Roll back created rows on client before throwing
+        try {
+          await client.query('DELETE FROM email_verifications WHERE user_id = $1', [userId]);
+          await client.query('DELETE FROM user_credentials WHERE user_id = $1', [userId]);
+          await client.query('DELETE FROM users WHERE id = $1', [userId]);
+        } catch (cleanupErr) {
+          // ignore
+        }
+
+        const err: any = new Error(mailRes.error || 'Email delivery failed');
+        err.code = 'ERR_EMAIL_DELIVERY_FAILED';
+        err.emailResult = mailRes;
+        throw err;
+      }
+
+      return { newUser: createdUser, verificationRecord: vRecord, emailResult: mailRes };
+    });
+
+    await addAuditEntry({
+      actor_id: userId,
+      actor_type: 'USER',
+      event_type: 'SIGNUP',
+      metadata: { email: normalizedEmail, role: userRole }
+    });
+
+    const isDev = process.env.NODE_ENV !== 'production';
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        user: newUser,
+        verificationRequired: true,
+        ...(isDev ? { verificationCode } : {}),
+        message: 'Registration successful. Please enter the 6-digit verification code sent to your email.'
       },
-      client
-    );
+      timestamp: new Date().toISOString()
+    });
+  } catch (txErr: any) {
+    // Explicit cleanup fallback for in-memory DB or aborted transaction states
+    try {
+      await query('DELETE FROM users WHERE id = $1', [userId]);
+    } catch (cleanupErr) {
+      // ignore
+    }
 
-    const { hash, salt } = hashPassword(password);
-    await authRepository.createCredential(
-      {
-        userId,
-        email: normalizedEmail,
-        passwordHash: hash,
-        salt,
-        isEmailVerified: false,
-        updatedAt: new Date().toISOString()
-      },
-      client
-    );
+    if (txErr.code === 'ERR_EMAIL_DELIVERY_FAILED' || txErr.emailResult?.success === false) {
+      const rateLimitInfo = checkResendRateLimit(normalizedEmail);
 
-    const vRecord = await authRepository.createEmailVerification(
-      {
-        id: uuidv4(),
-        userId,
-        email: normalizedEmail,
-        code: verificationCode,
-        type: 'EMAIL_VERIFICATION',
-        expiresAt: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
-        createdAt: new Date().toISOString()
-      },
-      client
-    );
+      return res.status(502).json({
+        success: false,
+        error: {
+          code: 'ERR_EMAIL_DELIVERY_FAILED',
+          message: 'Verification email delivery failed. User registration was rolled back to prevent orphaned accounts.',
+          details: txErr.emailResult?.error || txErr.message || 'SMTP delivery failed',
+          resendAffordance: {
+            endpoint: '/api/v1/auth/resend-verification',
+            method: 'POST',
+            payload: { email: normalizedEmail },
+            rateLimit: {
+              maxRequests: rateLimitInfo.max,
+              remaining: rateLimitInfo.remaining,
+              resetInSeconds: rateLimitInfo.resetInSec
+            }
+          }
+        },
+        timestamp: new Date().toISOString()
+      });
+    }
 
-    return { newUser: createdUser, verificationRecord: vRecord };
-  });
-
-  await addAuditEntry({
-    actor_id: userId,
-    actor_type: 'USER',
-    event_type: 'SIGNUP',
-    metadata: { email: normalizedEmail, role: userRole }
-  });
-
-  await sendEmail({
-    to: normalizedEmail,
-    subject: 'VeriReview AI — Verify Your Email Address',
-    html: buildVerificationEmailHtml(verificationCode, String(full_name).trim()),
-    orgId: newUser.organization_id || undefined
-  });
-
-  const isDev = process.env.NODE_ENV !== 'production';
-
-  return res.status(201).json({
-    success: true,
-    data: {
-      user: newUser,
-      verificationRequired: true,
-      ...(isDev ? { verificationCode } : {}),
-      message: 'Registration successful. Please enter the 6-digit verification code sent to your email.'
-    },
-    timestamp: new Date().toISOString()
-  });
+    return res.status(500).json({
+      success: false,
+      error: { code: 'ERR_INTERNAL_SERVER', message: txErr.message || 'An unexpected error occurred during signup' },
+      timestamp: new Date().toISOString()
+    });
+  }
 });
 
 // --------------------------------------------------------------------------
@@ -262,12 +350,35 @@ router.post('/resend-verification', async (req, res) => {
   }
 
   const normalizedEmail = String(email).trim().toLowerCase();
+
+  const rateLimitInfo = checkResendRateLimit(normalizedEmail);
+  if (!rateLimitInfo.allowed) {
+    return res.status(429).json({
+      success: false,
+      error: {
+        code: 'ERR_RATE_LIMIT_EXCEEDED',
+        message: `Too many verification requests for this email address. Please wait ${rateLimitInfo.resetInSec} second(s) before retrying.`,
+        rateLimit: {
+          maxRequests: rateLimitInfo.max,
+          remaining: 0,
+          resetInSeconds: rateLimitInfo.resetInSec
+        }
+      },
+      timestamp: new Date().toISOString()
+    });
+  }
+
   const user = await usersRepository.findByEmail(normalizedEmail);
 
   if (!user) {
     return res.json({
       success: true,
-      message: 'If an account exists with this email, a new verification code has been generated.',
+      message: 'If an active account exists with this email, a new verification code has been generated.',
+      rateLimit: {
+        maxRequests: rateLimitInfo.max,
+        remaining: rateLimitInfo.remaining,
+        resetInSeconds: rateLimitInfo.resetInSec
+      },
       timestamp: new Date().toISOString()
     });
   }
@@ -283,18 +394,35 @@ router.post('/resend-verification', async (req, res) => {
     createdAt: new Date().toISOString()
   });
 
-  await sendEmail({
+  const emailRes = await sendEmail({
     to: normalizedEmail,
     subject: 'VeriReview AI — Your Verification Code',
     html: buildVerificationEmailHtml(verificationCode, user.full_name),
     orgId: user.organization_id || undefined
   });
 
+  if (!emailRes.success) {
+    return res.status(502).json({
+      success: false,
+      error: {
+        code: 'ERR_EMAIL_DELIVERY_FAILED',
+        message: 'Failed to send verification email.',
+        details: emailRes.error || 'SMTP delivery failed'
+      },
+      timestamp: new Date().toISOString()
+    });
+  }
+
   const isDev = process.env.NODE_ENV !== 'production';
 
   return res.json({
     success: true,
     data: isDev ? { verificationCode } : {},
+    rateLimit: {
+      maxRequests: rateLimitInfo.max,
+      remaining: rateLimitInfo.remaining,
+      resetInSeconds: rateLimitInfo.resetInSec
+    },
     message: 'Verification code resent successfully',
     timestamp: new Date().toISOString()
   });
@@ -345,7 +473,7 @@ router.post('/login', async (req, res) => {
   const cred = await authRepository.findCredentialByUserId(user.id);
 
   if (password && cred) {
-    const isValid = verifyPassword(password, cred.passwordHash, cred.salt);
+    const { isValid, needsRehash } = verifyPasswordWithInfo(password, cred.passwordHash, cred.salt);
     if (!isValid) {
       await recordFailedLogin(normalizedEmail);
       await addAuditEntry({
@@ -360,6 +488,11 @@ router.post('/login', async (req, res) => {
         error: { code: 'ERR_UNAUTHORIZED', message: 'Invalid email or password' },
         timestamp: new Date().toISOString()
       });
+    }
+
+    if (needsRehash) {
+      const { hash: newHash, salt: newSalt } = hashPassword(password);
+      await authRepository.updatePassword(user.id, newHash, newSalt);
     }
   }
 

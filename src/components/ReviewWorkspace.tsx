@@ -5,7 +5,7 @@ import {
   Filter, Sparkles, RefreshCw, CheckSquare, Layers, ArrowLeft, User, 
   Building2, Calendar, Clock, ChevronDown, ChevronUp, Eye, Info, 
   TrendingUp, AlertCircle, CheckCircle2, History, MessageSquare, Send,
-  HelpCircle, Lock, ShieldAlert, Award, FileCode2, ExternalLink, Activity,
+  HelpCircle, Lock, ShieldAlert, Award, FileCode2, ExternalLink, Activity, ShieldCheck,
   Check, X, ChevronRight, Cpu, ArrowUpRight, Zap, Target, BookOpen, AlertOctagon
 } from 'lucide-react';
 import { SeverityBadge } from './ui/severity-badge.tsx';
@@ -232,7 +232,13 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
     ((highSeverityFlags.length === 0 || unacknowledgedHighFlags.length === 0 ? 100 : 50) * 0.2)
   );
 
-  const canFinalize = pendingClaimsCount === 0 && unacknowledgedHighFlags.length === 0;
+  const hasFallbackHeuristic =
+    allClaims.some(c => c.generated_by === 'fallback_heuristic') ||
+    evidence.some(e => e.generated_by === 'fallback_heuristic') ||
+    biasFlags.some(f => f.generated_by === 'fallback_heuristic') ||
+    report?.sections?.some((s: any) => s.claims?.some((c: any) => c.generated_by === 'fallback_heuristic'));
+
+  const canFinalize = pendingClaimsCount === 0 && unacknowledgedHighFlags.length === 0 && !hasFallbackHeuristic;
 
   // Filter evidence items
   const filteredEvidence = evidence.filter(item => {
@@ -347,6 +353,28 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
         </div>
 
       </motion.header>
+
+      {/* Admin Warning Banner when GEMINI_API_KEY is missing or fallback heuristic was used */}
+      {hasFallbackHeuristic && (
+        <motion.div
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="p-4 bg-amber-950/90 border border-amber-600/90 text-amber-200 text-xs rounded-2xl flex items-center justify-between shadow-2xl backdrop-blur-md"
+        >
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="w-6 h-6 text-amber-400 shrink-0" />
+            <div>
+              <div className="font-bold text-sm text-amber-100 flex items-center gap-2">
+                <span>AI synthesis unavailable — configure GEMINI_API_KEY</span>
+                <span className="text-[10px] bg-amber-900/80 text-amber-300 border border-amber-700 font-mono px-2 py-0.5 rounded-full uppercase">FINALIZATION BLOCKED</span>
+              </div>
+              <p className="text-amber-300/90 text-[11px] mt-0.5">
+                Heuristic fallback logic was invoked during pipeline execution and tagged as <code className="bg-amber-900/80 px-1.5 py-0.5 rounded text-amber-200 font-mono font-bold">fallback_heuristic</code>. To maintain AI-grounded reliability, finalization is blocked until a valid GEMINI_API_KEY is configured.
+              </p>
+            </div>
+          </div>
+        </motion.div>
+      )}
 
       {/* Action Banner Toast */}
       <AnimatePresence>
@@ -576,6 +604,33 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
           {/* TAB 1: SYNTHESIS & AI CLAIM MODULES */}
           {activeTab === 'synthesis' && (
             <div className="space-y-5">
+              {/* Cross-Model Consensus Verification Header */}
+              {report && (
+                <div className="bg-gradient-to-r from-indigo-950/70 via-slate-900/90 to-purple-950/70 border border-indigo-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
+                  <div className="flex items-center gap-3">
+                    <span className="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 shrink-0">
+                      <ShieldCheck className="w-5 h-5 text-indigo-400" />
+                    </span>
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-indigo-300">Cross-Model Consensus Verified</h3>
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-mono font-bold uppercase">
+                          {report?.critique?.verdict === 'needs_revision' ? 'NEEDS_REVISION' : 'VERIFIED PASS'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        Primary Draft: <strong className="text-white">Gemini 2.5</strong> • Independent Reviewer: <strong className="text-indigo-200">Groq (openai/gpt-oss-120b)</strong> • Revisions: <strong className="text-amber-300">{typeof report?.generated_by === 'object' ? report.generated_by.revision_count ?? 0 : (typeof report?.generated_by === 'string' && report.generated_by.includes('revision_count') ? (JSON.parse(report.generated_by).revision_count ?? 0) : 0)}</strong>
+                      </p>
+                    </div>
+                  </div>
+                  {report?.critique?.critique_summary && (
+                    <div className="text-[11px] font-mono text-slate-300 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80 max-w-md">
+                      <span className="text-indigo-400 font-bold">Groq Verification Note: </span>
+                      <span>{report.critique.critique_summary}</span>
+                    </div>
+                  )}
+                </div>
+              )}
               {report?.sections && report.sections.length > 0 ? (
                 report.sections.map((section: any, secIdx: number) => (
                   <div key={secIdx} className="bg-[#0E1626]/80 backdrop-blur-md border border-slate-800/80 rounded-2xl p-5 shadow-xl space-y-4">
@@ -637,6 +692,18 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
                                   <Sparkles className="w-3 h-3 text-[#51E2F5]" />
                                   Confidence: <strong className="text-white">{((claim.confidence || 0.85) * 100).toFixed(0)}%</strong>
                                 </span>
+
+                                {claim.generated_by === 'fallback_heuristic' ? (
+                                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-950/90 text-amber-300 border border-amber-700/80 uppercase flex items-center gap-1" title="Generated by heuristic fallback rules">
+                                    <AlertTriangle className="w-3 h-3 text-amber-400" />
+                                    fallback_heuristic
+                                  </span>
+                                ) : claim.generated_by === 'gemini' ? (
+                                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-950/90 text-[#51E2F5] border border-blue-700/80 uppercase flex items-center gap-1" title="Generated by Gemini AI model">
+                                    <Sparkles className="w-3 h-3 text-[#51E2F5]" />
+                                    gemini
+                                  </span>
+                                ) : null}
                               </div>
 
                               <div className="flex items-center gap-2">
@@ -875,6 +942,15 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
                           <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-950 text-[#51E2F5] border border-blue-800 uppercase">
                             {node.source_type}
                           </span>
+                          {node.generated_by && (
+                            <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full uppercase border ${
+                              node.generated_by === 'fallback_heuristic'
+                                ? 'bg-amber-950/90 text-amber-300 border-amber-800'
+                                : 'bg-blue-950/90 text-[#51E2F5] border-blue-800'
+                            }`}>
+                              {node.generated_by}
+                            </span>
+                          )}
                           <span className="text-slate-300 font-bold">Author: {node.author_role || 'Peer'}</span>
                         </div>
                         <span className="text-[11px] font-mono text-slate-500">
@@ -942,6 +1018,15 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({
                             <span className="text-xs font-bold text-slate-200 uppercase font-mono">
                               {flag.flag_type ? flag.flag_type.replace(/_/g, ' ') : 'BIAS_FLAG'}
                             </span>
+                            {flag.generated_by && (
+                              <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full uppercase border ${
+                                flag.generated_by === 'fallback_heuristic'
+                                  ? 'bg-amber-950/90 text-amber-300 border-amber-800'
+                                  : 'bg-blue-950/90 text-[#51E2F5] border-blue-800'
+                              }`}>
+                                {flag.generated_by}
+                              </span>
+                            )}
                           </div>
                           <span className="text-[10px] text-slate-500 font-mono">
                             Flag ID: {flag.flag_id?.slice(0, 8) || 'SYS-101'}

@@ -21,7 +21,8 @@ export const EvidenceNodeSchema = z.object({
   text_unit: z.string().min(1).max(2000),
   tags: z.array(z.string()),
   status: z.enum(['ACCEPTED', 'REJECTED']),
-  rejection_reason: z.string().nullable()
+  rejection_reason: z.string().nullable(),
+  generated_by: z.string().optional()
 });
 
 export const ClaimCandidateSchema = z.object({
@@ -38,7 +39,8 @@ export const ClaimCandidateSchema = z.object({
   }),
   coverage_confidence: z.number().min(0).max(1),
   status: z.enum(['SUFFICIENT', 'INSUFFICIENT_EVIDENCE']),
-  summary: z.string().optional()
+  summary: z.string().optional(),
+  generated_by: z.string().optional()
 }).refine(data => {
   if (data.status === 'SUFFICIENT' && data.evidence_ids.length === 0) {
     return false;
@@ -70,7 +72,8 @@ export const BiasFlagSchema = z.object({
   }),
   evidence_refs: z.array(z.string()),
   detector_type: z.enum(['deterministic', 'llm_assisted']),
-  check_status: z.enum(['COMPLETED', 'CHECK_UNAVAILABLE'])
+  check_status: z.enum(['COMPLETED', 'CHECK_UNAVAILABLE']),
+  generated_by: z.string().optional()
 });
 
 export const ReportClaimSchema = z.object({
@@ -81,7 +84,8 @@ export const ReportClaimSchema = z.object({
   confidence: z.number().min(0).max(1),
   reviewer_decision: z.enum(['PENDING', 'REQUIRES_HUMAN_REVIEW', 'ACCEPTED', 'EDITED', 'REJECTED']),
   reviewer_edit_text: z.string().nullable(),
-  reviewer_comment: z.string().nullable().optional()
+  reviewer_comment: z.string().nullable().optional(),
+  generated_by: z.string().optional()
 });
 
 export const ReportSectionSchema = z.object({
@@ -97,7 +101,9 @@ export const DraftReportSchema = z.object({
   generated_at: z.string(),
   sections: z.array(ReportSectionSchema),
   overall_confidence: z.number().min(0).max(1),
-  prompt_version: z.string().optional()
+  prompt_version: z.string().optional(),
+  generated_by: z.union([z.string(), z.record(z.string(), z.any())]).optional(),
+  critique: z.any().optional()
 });
 
 export const FinalReportSchema = z.object({
@@ -106,7 +112,10 @@ export const FinalReportSchema = z.object({
   status: z.literal('FINALIZED'),
   finalized_at: z.string(),
   finalized_by: z.string(),
-  sections: z.array(ReportSectionSchema)
+  sections: z.array(ReportSectionSchema),
+  generated_by: z.union([z.string(), z.record(z.string(), z.any())]).optional(),
+  critique: z.any().optional(),
+  provenance_note: z.string().optional()
 }).refine(data => {
   for (const sec of data.sections) {
     for (const claim of sec.claims) {

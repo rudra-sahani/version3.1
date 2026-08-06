@@ -13,6 +13,7 @@ export async function writeClaimCandidate(payload: {
   coverage_confidence: number;
   status: 'SUFFICIENT' | 'INSUFFICIENT_EVIDENCE';
   summary?: string;
+  generated_by?: string;
 }): Promise<ClaimCandidate> {
   const candidate: ClaimCandidate = {
     schema_version: '1.0',
@@ -25,7 +26,8 @@ export async function writeClaimCandidate(payload: {
     role_diversity: payload.role_diversity,
     coverage_confidence: payload.coverage_confidence,
     status: payload.status,
-    summary: payload.summary
+    summary: payload.summary,
+    generated_by: payload.generated_by
   };
 
   ClaimCandidateSchema.parse(candidate);

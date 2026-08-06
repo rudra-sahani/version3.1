@@ -10,7 +10,13 @@ export interface AuditLogEntry {
   actor_id?: string | null;
   actor_type?: string;
   created_at?: string;
-  event_type: 'agent_run' | 'human_decision' | 'redaction' | 'finalization' | 'SIGNUP' | 'LOGIN_SUCCESS' | 'LOGIN_FAILED' | 'EMAIL_VERIFIED' | 'PASSWORD_RESET_REQUESTED' | 'PASSWORD_RESET_COMPLETED' | 'LOGOUT' | 'PASSWORD_CHANGED' | 'report_generated';
+  /**
+   * Type of audit event:
+   * - agent_run: Technical execution record for an AI agent run.
+   * - agent_decision: Consequential orchestration decision made by Planner Agent (e.g., requesting evidence, re-running synthesis with bias remediation prompt).
+   * - human_decision: Manager/HR approval, claim edits, or overrides.
+   */
+  event_type: 'agent_run' | 'agent_decision' | 'human_decision' | 'redaction' | 'finalization' | 'SIGNUP' | 'LOGIN_SUCCESS' | 'LOGIN_FAILED' | 'EMAIL_VERIFIED' | 'PASSWORD_RESET_REQUESTED' | 'PASSWORD_RESET_COMPLETED' | 'LOGOUT' | 'PASSWORD_CHANGED' | 'report_generated';
   actor?: Actor;
   timestamp?: string;
   before_state?: Record<string, any> | null;

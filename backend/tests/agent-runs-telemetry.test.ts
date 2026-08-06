@@ -1,10 +1,15 @@
 import assert from 'assert';
+import { initializeDatabasePool, seedPgDatabase } from '../repositories/pg-client.js';
 import { agentRunsRepository } from '../repositories/agent-runs.repository.js';
 import { operationsQueueRepository } from '../repositories/operations-queue.repository.js';
 import { v4 as uuidv4 } from 'uuid';
 
 async function runTelemetryTest() {
   console.log('🧪 Starting Agent Runs Aggregation & Telemetry Test Suite...');
+
+  // Initialize in-memory database and seed test data
+  initializeDatabasePool();
+  seedPgDatabase();
 
   // Test 1: Fetch initial stage telemetry
   const telemetry = await agentRunsRepository.getStageTelemetry();

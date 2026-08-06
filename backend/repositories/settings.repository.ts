@@ -13,6 +13,7 @@ export interface OrganizationSettingsRecord {
   ai_provider: string;
   ai_api_key_masked: string;
   ai_api_key_encrypted: string | null;
+  groq_api_key_encrypted?: string | null;
   ai_model: string;
   ai_temperature: number;
   ai_max_tokens: number;
@@ -153,6 +154,7 @@ export class SettingsRepository {
       ai_provider: row.ai_provider || 'gemini',
       ai_api_key_masked: row.ai_api_key_masked || 'sk-****************',
       ai_api_key_encrypted: row.ai_api_key_encrypted || null,
+      groq_api_key_encrypted: row.groq_api_key_encrypted || null,
       ai_model: row.ai_model || 'gemini-2.5-flash',
       ai_temperature: parseFloat(row.ai_temperature) || 0.2,
       ai_max_tokens: parseInt(row.ai_max_tokens, 10) || 8192,

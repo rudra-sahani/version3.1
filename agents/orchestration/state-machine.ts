@@ -1,10 +1,20 @@
-import { reviewsRepository, feedbackRepository, operationsQueueRepository, usersRepository } from '../../backend/repositories/db.js';
+import { v4 as uuidv4 } from 'uuid';
+import {
+  reviewsRepository,
+  feedbackRepository,
+  operationsQueueRepository,
+  usersRepository,
+  agentRunsRepository,
+  auditRepository
+} from '../../backend/repositories/db.js';
 import { processCollectorJob } from '../collector/collector.agent.js';
 import { processRetrievalJob } from '../retrieval/retrieval.agent.js';
 import { processBiasDetectionJob } from '../bias_detection/bias-detection.agent.js';
 import { processSynthesisJob } from '../synthesis/synthesis.agent.js';
+import { runPlannerForReviewCycle } from './planner.agent.js';
 
-export async function runFullPipelineForReviewCycle(reviewCycleId: string): Promise<void> {
+export async function runFullPipelineForReviewCycleDeterministic(reviewCycleId: string): Promise<void> {
+  const startTime = Date.now();
   const cycle = await reviewsRepository.findById(reviewCycleId);
   if (!cycle) {
     throw new Error(`Review cycle ${reviewCycleId} not found`);
@@ -12,6 +22,31 @@ export async function runFullPipelineForReviewCycle(reviewCycleId: string): Prom
 
   const employee = await usersRepository.findById(cycle.employee_id);
   const organizationId = employee?.organization_id || undefined;
+
+  // Log deterministic fallback start in audit log & agent_runs
+  await agentRunsRepository.create({
+    id: uuidv4(),
+    agent_name: 'Planner',
+    review_cycle_id: reviewCycleId,
+    input_ref: 'mode: deterministic_fallback',
+    output_ref: 'deterministic_pipeline_execution',
+    status: 'RUNNING',
+    duration_ms: 0,
+    started_at: new Date(startTime).toISOString(),
+    retry_count: 0
+  });
+
+  await auditRepository.addEntry({
+    schema_version: '1.0',
+    log_id: uuidv4(),
+    review_cycle_id: reviewCycleId,
+    event_type: 'agent_run',
+    actor: { actor_type: 'agent', actor_id: 'Planner' },
+    timestamp: new Date().toISOString(),
+    before_state: null,
+    after_state: { mode: 'deterministic_fallback' },
+    details: { mode: 'deterministic_fallback', reason: 'Planner Agent fallback engaged' }
+  });
 
   try {
     // Stage 1: COLLECTING
@@ -46,15 +81,28 @@ export async function runFullPipelineForReviewCycle(reviewCycleId: string): Prom
 
     // Stage 5: HUMAN_REVIEW
     await reviewsRepository.updateStatus(reviewCycleId, 'HUMAN_REVIEW', 'SYNTHESIS');
+
+    await agentRunsRepository.create({
+      id: uuidv4(),
+      agent_name: 'Planner',
+      review_cycle_id: reviewCycleId,
+      input_ref: 'mode: deterministic_fallback',
+      output_ref: 'deterministic_pipeline_completed',
+      status: 'SUCCEEDED',
+      duration_ms: Date.now() - startTime,
+      started_at: new Date(startTime).toISOString(),
+      ended_at: new Date().toISOString(),
+      retry_count: 0
+    });
   } catch (err: any) {
-    console.error(`[Pipeline Error] Cycle ${reviewCycleId} failed:`, err);
+    console.error(`[Deterministic Fallback Pipeline Error] Cycle ${reviewCycleId} failed:`, err);
     await reviewsRepository.updateStatus(reviewCycleId, 'ESCALATED', 'FAILED');
 
     await operationsQueueRepository.create({
       id: `op-${Date.now()}`,
       review_id: reviewCycleId,
       failed_stage: cycle.pipeline_stage || 'UNKNOWN',
-      failure_reason: err.message || 'Pipeline processing error',
+      failure_reason: err.message || 'Deterministic pipeline processing error',
       retry_count: 1,
       assigned_to: null,
       status: 'OPEN',
@@ -62,5 +110,14 @@ export async function runFullPipelineForReviewCycle(reviewCycleId: string): Prom
     });
 
     throw err;
+  }
+}
+
+export async function runFullPipelineForReviewCycle(reviewCycleId: string): Promise<void> {
+  try {
+    await runPlannerForReviewCycle(reviewCycleId);
+  } catch (err: any) {
+    console.warn(`[Orchestration State Machine] Planner Agent execution failed for cycle ${reviewCycleId}: ${err?.message || err}. Falling back to deterministic pipeline.`);
+    await runFullPipelineForReviewCycleDeterministic(reviewCycleId);
   }
 }

@@ -38,9 +38,13 @@ export class ReportsRepository {
     const finalizedAt = (report as FinalReport).finalized_at || null;
     const verificationHash = computeReportVerificationHash(report);
 
+    const generatedByVal = typeof report.generated_by === 'object'
+      ? JSON.stringify(report.generated_by)
+      : (report.generated_by || JSON.stringify({ primary: 'gemini', verified_by: 'groq', revision_count: 0 }));
+
     const res = await exec(
-      `INSERT INTO reports (id, review_id, subject_employee_id, status, overall_confidence, sections, prompt_version, finalized_by, finalized_at, verification_hash, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, NOW(), NOW())
+      `INSERT INTO reports (id, review_id, subject_employee_id, status, overall_confidence, sections, prompt_version, finalized_by, finalized_at, verification_hash, generated_by, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, NOW(), NOW())
        ON CONFLICT (review_id) DO UPDATE SET
          status = EXCLUDED.status,
          overall_confidence = EXCLUDED.overall_confidence,
@@ -48,6 +52,7 @@ export class ReportsRepository {
          finalized_by = EXCLUDED.finalized_by,
          finalized_at = EXCLUDED.finalized_at,
          verification_hash = EXCLUDED.verification_hash,
+         generated_by = EXCLUDED.generated_by,
          updated_at = NOW()
        RETURNING *`,
       [
@@ -60,7 +65,8 @@ export class ReportsRepository {
         (report as DraftReport).prompt_version || 'synthesis_v1',
         finalizedBy,
         finalizedAt,
-        verificationHash
+        verificationHash,
+        generatedByVal
       ]
     );
     return this.mapRowToReport(res.rows[0]);
@@ -76,6 +82,16 @@ export class ReportsRepository {
 
     let reportObj: DraftReport | FinalReport;
 
+    let generatedByObj: any = row.generated_by;
+    if (typeof generatedByObj === 'string' && generatedByObj.startsWith('{')) {
+      try {
+        generatedByObj = JSON.parse(generatedByObj);
+      } catch (e) {}
+    }
+    if (!generatedByObj) {
+      generatedByObj = { primary: 'gemini', verified_by: 'groq', revision_count: 0 };
+    }
+
     if (row.status === 'FINALIZED') {
       reportObj = {
         schema_version: '1.0',
@@ -87,7 +103,8 @@ export class ReportsRepository {
         finalized_at: row.finalized_at ? new Date(row.finalized_at).toISOString() : new Date().toISOString(),
         finalized_by: row.finalized_by || 'u1000000-0000-0000-0000-000000000001',
         sections,
-        verification_hash: row.verification_hash || undefined
+        verification_hash: row.verification_hash || undefined,
+        generated_by: generatedByObj
       } as FinalReport;
     } else {
       reportObj = {
@@ -100,7 +117,8 @@ export class ReportsRepository {
         sections,
         overall_confidence: parseFloat(row.overall_confidence || '0.8'),
         prompt_version: row.prompt_version || 'synthesis_v1',
-        verification_hash: row.verification_hash || undefined
+        verification_hash: row.verification_hash || undefined,
+        generated_by: generatedByObj
       } as DraftReport;
     }
 

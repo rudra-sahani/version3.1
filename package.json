@@ -9,7 +9,7 @@
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx backend/tests/organization-onboarding.test.ts && tsx backend/tests/workforce-import.test.ts && tsx backend/tests/review-cycles.test.ts && tsx backend/tests/executive-analytics.test.ts && tsx backend/tests/report-verification-hash.test.ts && tsx backend/tests/agent-runs-telemetry.test.ts && tsx backend/tests/jwt-secret-validation.test.ts && tsx backend/tests/settings-security.test.ts && tsx backend/tests/auth-smtp-org.test.ts",
+    "test": "tsx backend/tests/organization-onboarding.test.ts && tsx backend/tests/workforce-import.test.ts && tsx backend/tests/review-cycles.test.ts && tsx backend/tests/executive-analytics.test.ts && tsx backend/tests/report-verification-hash.test.ts && tsx backend/tests/agent-runs-telemetry.test.ts && tsx backend/tests/jwt-secret-validation.test.ts && tsx backend/tests/settings-security.test.ts && tsx backend/tests/auth-smtp-org.test.ts && tsx backend/tests/pg-client-production.test.ts",
     "test:import": "tsx backend/tests/workforce-import.test.ts",
     "test:cycles": "tsx backend/tests/review-cycles.test.ts"
   },
@@ -22,6 +22,8 @@
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.6.2",
+    "groq-sdk": "^1.5.0",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "nodemailer": "^9.0.4",

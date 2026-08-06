@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import rateLimit from 'express-rate-limit';
 import path from 'path';
 import dotenv from 'dotenv';
 import { createServer as createViteServer } from 'vite';
@@ -22,14 +23,66 @@ import hierarchyRouter from './backend/routes/hierarchy.js';
 import workforceImportRouter from './backend/routes/workforce-import.js';
 import reviewCyclesRouter from './backend/routes/review-cycles.js';
 import settingsRouter from './backend/routes/settings.js';
+import { validateEmailConfigOnStartup, checkEmailHealth } from './backend/lib/mailer.js';
+import { authMiddleware, AuthenticatedRequest } from './backend/middleware/auth.js';
+import { rbacMiddleware } from './backend/middleware/rbac.js';
 
 dotenv.config();
 
 async function startServer() {
+  // Validate email service configuration on startup
+  validateEmailConfigOnStartup();
+
   const app = express();
+  app.set('trust proxy', 1);
   const PORT = Number(process.env.PORT) || 3000;
-  app.use(cors());
+
+  // Explicit CORS configuration with ALLOWED_ORIGINS allow-list
+  const rawAllowedOrigins = process.env.ALLOWED_ORIGINS;
+  const allowedOriginsList = rawAllowedOrigins
+    ? rawAllowedOrigins.split(',').map((o) => o.trim()).filter(Boolean)
+    : [];
+
+  const corsOptions: cors.CorsOptions = {
+    origin: (origin, callback) => {
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      if (allowedOriginsList.length > 0) {
+        if (allowedOriginsList.includes('*') || allowedOriginsList.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      }
+
+      return callback(null, true);
+    },
+    credentials: true
+  };
+
+  app.use(cors(corsOptions));
   app.use(express.json());
+
+  // Strict rate limiter for sensitive authentication endpoints
+  const authStrictLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 5, // Limit each IP to 5 requests per 15-minute window
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      error: {
+        code: 'ERR_RATE_LIMIT_EXCEEDED',
+        message: 'Too many requests from this IP address. Please try again after 15 minutes.'
+      },
+      timestamp: new Date().toISOString()
+    }
+  });
+
+  app.use('/api/v1/auth/signup', authStrictLimiter);
+  app.use('/api/v1/auth/resend-verification', authStrictLimiter);
+  app.use('/api/v1/auth/forgot-password', authStrictLimiter);
 
   // Mount API V1 routes
   app.use('/api/v1/auth', authRouter);
@@ -55,6 +108,21 @@ async function startServer() {
   app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', name: 'VeriReview AI API', timestamp: new Date().toISOString() });
   });
+
+  // Email diagnostic route (Admin-Only)
+  const handleEmailHealth = async (req: AuthenticatedRequest, res: express.Response) => {
+    const orgId = req.user?.organization_id || undefined;
+    const health = await checkEmailHealth(orgId);
+    const statusCode = health.status === 'healthy' || health.status === 'mock' ? 200 : 503;
+    return res.status(statusCode).json({
+      success: health.status !== 'unhealthy',
+      data: health,
+      timestamp: new Date().toISOString()
+    });
+  };
+
+  app.get('/api/health/email', authMiddleware, rbacMiddleware(['HR_ADMIN', 'OWNER']), handleEmailHealth);
+  app.get('/api/v1/health/email', authMiddleware, rbacMiddleware(['HR_ADMIN', 'OWNER']), handleEmailHealth);
 
   // API 404 Fallback - Ensure missing API calls return JSON errors instead of falling through to HTML
   app.use('/api/*', (req, res) => {

@@ -1,5 +1,6 @@
 import { query } from './pg-client.js';
 import { DbUser } from './db.js';
+import { authRepository } from './auth.repository.js';
 import {
   HierarchyDetailsResponse,
   HierarchyChainNode,
@@ -62,6 +63,9 @@ export class UsersRepository {
   }
 
   async findByEmail(email: string): Promise<DbUser | null> {
+    if (email) {
+      await authRepository.cleanupExpiredUnverifiedUser(email);
+    }
     const res = await query(
       `SELECT u.*,
               des.title as designation_title,
@@ -221,7 +225,7 @@ export class UsersRepository {
         user.updated_at || new Date().toISOString()
       ]
     );
-    const created = await this.findById(res.rows[0].id);
+    const created = client ? null : await this.findById(res.rows[0].id);
     return created || this.mapRowToUser(res.rows[0]);
   }
 

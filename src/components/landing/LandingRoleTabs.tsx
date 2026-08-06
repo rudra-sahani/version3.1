@@ -1,13 +1,12 @@
 import React from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { Users, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Users, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { Section, Eyebrow, HighlightText } from '../ui/index.ts';
 import { UserRole } from '../../../shared/types/common.js';
 
 interface RolePreviewInfo {
   title: string;
   badge: string;
-  email: string;
   role: UserRole;
   description: string;
   capabilities: string[];
@@ -17,14 +16,12 @@ interface LandingRoleTabsProps {
   activeRolePreview: 'hr' | 'manager' | 'employee' | 'exec' | 'admin';
   setActiveRolePreview: React.Dispatch<React.SetStateAction<'hr' | 'manager' | 'employee' | 'exec' | 'admin'>>;
   rolePreviews: Record<string, RolePreviewInfo>;
-  handleRoleAction: (email: string, role: UserRole) => void;
 }
 
 export const LandingRoleTabs: React.FC<LandingRoleTabsProps> = ({
   activeRolePreview,
   setActiveRolePreview,
-  rolePreviews,
-  handleRoleAction
+  rolePreviews
 }) => {
   const shouldReduceMotion = useReducedMotion();
 
@@ -39,13 +36,13 @@ export const LandingRoleTabs: React.FC<LandingRoleTabsProps> = ({
       >
         <Eyebrow tone="mint" surface="light">
           <Users className="w-3.5 h-3.5" />
-          <span>Role-Based Preview Simulator</span>
+          <span>Role-Based Architecture & Capabilities</span>
         </Eyebrow>
         <h2 className="text-3xl sm:text-4xl font-extrabold text-[var(--color-text-primary)] tracking-tight leading-[1.12] font-display">
           Tailored Experiences per <HighlightText>RBAC Role</HighlightText>
         </h2>
         <p className="text-sm sm:text-base text-[var(--color-text-secondary)] leading-[1.65] font-normal">
-          Switch roles below to inspect how VeriReview AI adapts interface views, permissions, and tools for each stakeholder.
+          Explore how VeriReview AI adapts interface views, permissions, and tools for each stakeholder role.
         </p>
 
         {/* Segmented Role Buttons */}
@@ -91,18 +88,12 @@ export const LandingRoleTabs: React.FC<LandingRoleTabsProps> = ({
                     {current.badge}
                   </span>
                   <h3 className="text-xl sm:text-2xl font-extrabold text-[var(--color-text-primary)] font-display mt-2">{current.title}</h3>
-                  <p className="text-xs font-mono text-[var(--color-text-muted)] mt-0.5">{current.email}</p>
                 </div>
 
-                <motion.button
-                  whileHover={shouldReduceMotion ? undefined : { scale: 1.02 }}
-                  whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
-                  onClick={() => handleRoleAction(current.email, current.role)}
-                  className="bg-[#0B1220] dark:bg-[#51E2F5] dark:text-slate-950 hover:bg-slate-800 text-white font-bold text-xs px-5 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-md cursor-pointer focus-ring"
-                >
-                  <span>Launch {current.title} Demo</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#51E2F5] dark:text-slate-950" />
-                </motion.button>
+                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--color-bg-card)] rounded-xl border border-[var(--color-border-subtle)] text-xs font-semibold text-[var(--color-text-secondary)]">
+                  <ShieldCheck className="w-4 h-4 text-[#51E2F5]" />
+                  <span>{current.role} Role Specification</span>
+                </div>
               </div>
 
               <div className="pt-6 space-y-4">

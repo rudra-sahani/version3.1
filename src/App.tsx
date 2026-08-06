@@ -201,10 +201,6 @@ export function App() {
             setShowPublicLanding(false);
             setIsDemoMode(false);
           }}
-          onDemoLogin={(email) => handleRoleLogin(email)}
-          onExploreDemo={() => {
-            handleEnterDemoMode('HR_ADMIN');
-          }}
         />
       </ToastProvider>
     );

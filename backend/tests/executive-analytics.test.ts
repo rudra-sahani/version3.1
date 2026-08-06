@@ -1,12 +1,13 @@
-import { initializeDatabasePool } from '../repositories/pg-client.js';
+import { initializeDatabasePool, seedPgDatabase } from '../repositories/pg-client.js';
 import { analyticsService } from '../services/analytics.service.ts';
 import { usersRepository, auditRepository, reviewsRepository } from '../repositories/db.js';
 
 async function runExecutiveAnalyticsTests() {
   console.log('🧪 Starting Executive Analytics & Intelligence Platform Test Suite...\n');
 
-  // Initialize in-memory database
+  // Initialize in-memory database and seed test data
   initializeDatabasePool();
+  seedPgDatabase();
 
   // Find HR Admin for testing
   const hrUser = await usersRepository.findByEmail('hr.admin@verireview.ai');

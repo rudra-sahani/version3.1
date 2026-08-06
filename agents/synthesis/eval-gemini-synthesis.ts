@@ -22,6 +22,8 @@ export interface SynthesisOptions {
   simulateTimeout?: boolean;
   orgId?: string;
   organization_id?: string;
+  remediationInstruction?: string;
+  revisionCount?: number;
 }
 
 export async function generateGroundedSynthesisWithGemini(
@@ -62,7 +64,7 @@ export async function generateGroundedSynthesisWithGemini(
     apiKey !== 'AI_STUDIO_KEY_STUB';
 
   if (hasRealKey) {
-    const modelName = settings?.ai_model || 'gemini-2.5-flash';
+    const modelName = settings?.ai_model || 'gemini-2.0-flash';
     const ai = new GoogleGenAI({
       apiKey,
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
@@ -94,7 +96,10 @@ export async function generateGroundedSynthesisWithGemini(
         }))
       };
 
-      const prompt = `Synthesize a grounded performance review draft for the following claims, evidence nodes, and bias flags.\n\nInput Payload:\n${JSON.stringify(payload, null, 2)}`;
+      let prompt = `Synthesize a grounded performance review draft for the following claims, evidence nodes, and bias flags.\n\nInput Payload:\n${JSON.stringify(payload, null, 2)}`;
+      if (options?.remediationInstruction) {
+        prompt += `\n\nEXPLICIT REMEDIATION INSTRUCTION:\n${options.remediationInstruction}\nEnsure you address the above flagged claims explicitly before finalizing the draft sections.`;
+      }
 
       const config: any = {
         systemInstruction: systemPrompt,
@@ -197,7 +202,8 @@ function enforceBiasAndGroundingPostProcess(
         confidence: claim.confidence ?? (origClaim?.coverage_confidence ?? 0.8),
         reviewer_decision: decision as any,
         reviewer_edit_text: claim.reviewer_edit_text || null,
-        reviewer_comment: claim.reviewer_comment || null
+        reviewer_comment: claim.reviewer_comment || null,
+        generated_by: 'gemini'
       };
     })
   }));
@@ -226,7 +232,8 @@ function generateDeterministicGroundedSynthesis(
       bias_flags: [],
       confidence: 0.0,
       reviewer_decision: 'PENDING',
-      reviewer_edit_text: null
+      reviewer_edit_text: null,
+      generated_by: 'fallback_heuristic'
     };
 
     return [
@@ -259,7 +266,8 @@ function generateDeterministicGroundedSynthesis(
       bias_flags: flagIds,
       confidence: claim.coverage_confidence ?? 0.8,
       reviewer_decision: reviewerDecision,
-      reviewer_edit_text: null
+      reviewer_edit_text: null,
+      generated_by: 'fallback_heuristic'
     };
 
     if (themeLower.includes('growth') || themeLower.includes('mentor') || themeLower.includes('learn') || themeLower.includes('improve')) {

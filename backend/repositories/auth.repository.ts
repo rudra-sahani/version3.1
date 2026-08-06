@@ -150,6 +150,82 @@ export class AuthRepository {
     await query('DELETE FROM login_attempts WHERE LOWER(email) = LOWER($1)', [email]);
   }
 
+  // Cleanup for Expired Unverified Users
+  async cleanupExpiredUnverifiedUser(email: string): Promise<boolean> {
+    try {
+      const unverifiedRes = await query(
+        `SELECT u.id
+         FROM users u
+         JOIN user_credentials uc ON u.id = uc.user_id
+         WHERE LOWER(u.email) = LOWER($1) AND uc.is_email_verified = false`,
+        [email.toLowerCase()]
+      );
+
+      if (unverifiedRes.rows.length === 0) return false;
+
+      let cleaned = false;
+      const now = new Date();
+
+      for (const userRow of unverifiedRes.rows) {
+        const verificationsRes = await query(
+          `SELECT expires_at FROM email_verifications WHERE user_id = $1 AND type = 'EMAIL_VERIFICATION'`,
+          [userRow.id]
+        );
+
+        const hasValidVerification = verificationsRes.rows.some(
+          r => new Date(r.expires_at).getTime() > now.getTime()
+        );
+
+        if (!hasValidVerification) {
+          await query('DELETE FROM email_verifications WHERE user_id = $1', [userRow.id]);
+          await query('DELETE FROM user_credentials WHERE user_id = $1', [userRow.id]);
+          await query('DELETE FROM users WHERE id = $1', [userRow.id]);
+          cleaned = true;
+        }
+      }
+
+      return cleaned;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async purgeAllExpiredUnverifiedUsers(): Promise<number> {
+    try {
+      const unverifiedRes = await query(
+        `SELECT u.id
+         FROM users u
+         JOIN user_credentials uc ON u.id = uc.user_id
+         WHERE uc.is_email_verified = false`
+      );
+
+      let count = 0;
+      const now = new Date();
+
+      for (const userRow of unverifiedRes.rows) {
+        const verificationsRes = await query(
+          `SELECT expires_at FROM email_verifications WHERE user_id = $1 AND type = 'EMAIL_VERIFICATION'`,
+          [userRow.id]
+        );
+
+        const hasValidVerification = verificationsRes.rows.some(
+          r => new Date(r.expires_at).getTime() > now.getTime()
+        );
+
+        if (!hasValidVerification) {
+          await query('DELETE FROM email_verifications WHERE user_id = $1', [userRow.id]);
+          await query('DELETE FROM user_credentials WHERE user_id = $1', [userRow.id]);
+          await query('DELETE FROM users WHERE id = $1', [userRow.id]);
+          count++;
+        }
+      }
+
+      return count;
+    } catch (e) {
+      return 0;
+    }
+  }
+
   private mapCredentialRow(row: any): UserCredential {
     return {
       userId: row.user_id,

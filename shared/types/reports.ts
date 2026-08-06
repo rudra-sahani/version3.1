@@ -7,6 +7,7 @@ export interface ReportClaim {
   reviewer_decision: 'PENDING' | 'REQUIRES_HUMAN_REVIEW' | 'ACCEPTED' | 'EDITED' | 'REJECTED';
   reviewer_edit_text: string | null;
   reviewer_comment?: string | null;
+  generated_by?: string;
 }
 
 export interface ReportSection {
@@ -28,6 +29,8 @@ export interface DraftReport {
   finalized_at?: string;
   finalized_by?: string;
   verification_hash?: string;
+  generated_by?: string | { primary: string; verified_by: string; revision_count: number } | any;
+  critique?: any;
 }
 
 export interface FinalReport {
@@ -42,4 +45,7 @@ export interface FinalReport {
   sections: ReportSection[];
   overall_confidence?: number;
   verification_hash?: string;
+  generated_by?: string | { primary: string; verified_by: string; revision_count: number } | any;
+  critique?: any;
+  provenance_note?: string;
 }

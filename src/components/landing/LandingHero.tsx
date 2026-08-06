@@ -23,7 +23,8 @@ interface LandingHeroProps {
   shouldReduceMotion: boolean;
   heroSimTab: 'command' | 'workspace' | 'citations' | 'analytics' | 'audit';
   setHeroSimTab: React.Dispatch<React.SetStateAction<'command' | 'workspace' | 'citations' | 'analytics' | 'audit'>>;
-  handleRoleAction: (email: string, role: UserRole) => void;
+  onGetStarted?: () => void;
+  onSignIn?: () => void;
 }
 
 export const LandingHero: React.FC<LandingHeroProps> = ({
@@ -32,7 +33,8 @@ export const LandingHero: React.FC<LandingHeroProps> = ({
   shouldReduceMotion,
   heroSimTab,
   setHeroSimTab,
-  handleRoleAction
+  onGetStarted,
+  onSignIn
 }) => {
   const { theme } = useTheme();
 
@@ -139,32 +141,22 @@ export const LandingHero: React.FC<LandingHeroProps> = ({
           <motion.button
             whileHover={shouldReduceMotion ? undefined : { scale: 1.02 }}
             whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
-            onClick={() => handleRoleAction('hr.admin@verireview.ai', 'HR_ADMIN')}
+            onClick={() => onGetStarted ? onGetStarted() : undefined}
             className="bg-[#51E2F5] hover:bg-[#38cbe0] text-slate-950 font-bold text-sm px-6 py-3 rounded-xl flex items-center gap-2 transition-all shadow-xl shadow-[#51E2F5]/25 cursor-pointer focus-ring"
           >
             <Shield className="w-4 h-4 text-slate-950" />
-            <span>Explore HR Governance Admin</span>
+            <span>Get Started</span>
             <ArrowRight className="w-4 h-4" />
           </motion.button>
 
           <motion.button
             whileHover={shouldReduceMotion ? undefined : { scale: 1.02 }}
             whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
-            onClick={() => handleRoleAction('marcus.manager@verireview.ai', 'MANAGER')}
+            onClick={() => onSignIn ? onSignIn() : undefined}
             className="glass-level-2 hover:bg-[#182842] text-[var(--color-text-primary)] border border-[#51E2F5]/30 text-sm font-semibold px-5 py-3 rounded-xl flex items-center gap-2 transition-all cursor-pointer focus-ring"
           >
             <UserCheck className="w-4 h-4 text-[#51E2F5]" />
-            <span>Demo Manager Workspace</span>
-          </motion.button>
-
-          <motion.button
-            whileHover={shouldReduceMotion ? undefined : { scale: 1.02 }}
-            whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
-            onClick={() => handleRoleAction('alex.employee@verireview.ai', 'EMPLOYEE')}
-            className="bg-[var(--color-bg-elevated)] hover:bg-[#131F33] text-[var(--color-text-secondary)] border border-[var(--color-border-subtle)] text-sm font-semibold px-5 py-3 rounded-xl flex items-center gap-2 transition-all cursor-pointer focus-ring"
-          >
-            <FileText className="w-4 h-4 text-[#9DF9EF]" />
-            <span>Employee Portal View</span>
+            <span>Sign In</span>
           </motion.button>
         </div>
       </motion.div>
@@ -427,11 +419,11 @@ export const LandingHero: React.FC<LandingHeroProps> = ({
                     <div className="text-xs font-bold text-white font-sans mb-2">Cryptographic Append-Only Event Stream</div>
                     <div className="p-2.5 bg-[#131F33] rounded-lg border border-[#A28089]/20 text-slate-300 space-y-1">
                       <div className="text-[#51E2F5]">[EVT-90412] AI_DRAFT_GENERATED • 2026-08-04T03:40:12Z</div>
-                      <div className="text-slate-400">Target: alex.employee@verireview.ai | Model: Gemini-Pro | Tokens: 842</div>
+                      <div className="text-slate-400">Target: EMP-003 | Model: Gemini-2.5-Flash | Tokens: 842</div>
                     </div>
                     <div className="p-2.5 bg-[#131F33] rounded-lg border border-[#A28089]/20 text-slate-300 space-y-1">
                       <div className="text-[#9DF9EF]">[EVT-90415] HUMAN_EDIT_SAVED • 2026-08-04T03:45:00Z</div>
-                      <div className="text-slate-400">Actor: marcus.manager@verireview.ai | Modified Assertion #1 Prose</div>
+                      <div className="text-slate-400">Actor: Manager (MGR-002) | Modified Assertion #1 Prose</div>
                     </div>
                   </motion.div>
                 )}
@@ -441,10 +433,10 @@ export const LandingHero: React.FC<LandingHeroProps> = ({
               <div className="pt-2 border-t border-[#A28089]/20 flex items-center justify-between text-[11px] text-slate-400 font-mono">
                 <span>Interactive Live Preview</span>
                 <button
-                  onClick={() => handleRoleAction('hr.admin@verireview.ai', 'HR_ADMIN')}
+                  onClick={() => onGetStarted ? onGetStarted() : undefined}
                   className="text-[#51E2F5] hover:underline font-bold flex items-center gap-1 cursor-pointer"
                 >
-                  <span>Launch Full App Experience</span>
+                  <span>Get Started Now</span>
                   <ArrowRight className="w-3 h-3" />
                 </button>
               </div>

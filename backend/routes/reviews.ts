@@ -198,10 +198,11 @@ router.post('/:id/finalize', authMiddleware, rbacMiddleware(['MANAGER', 'HR_ADMI
       timestamp: new Date().toISOString()
     });
   } catch (err: any) {
-    return res.status(422).json({
+    const isAiUnavailable = err.message && err.message.includes('AI synthesis unavailable — configure GEMINI_API_KEY');
+    return res.status(isAiUnavailable ? 400 : 422).json({
       success: false,
       error: {
-        code: err.message.startsWith('ERR_') ? err.message.split(':')[0] : 'ERR_INVALID_STATE',
+        code: isAiUnavailable ? 'ERR_AI_SYNTHESIS_UNAVAILABLE' : (err.message.startsWith('ERR_') ? err.message.split(':')[0] : 'ERR_INVALID_STATE'),
         message: err.message || 'Cannot finalize review'
       },
       timestamp: new Date().toISOString()

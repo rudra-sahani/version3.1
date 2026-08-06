@@ -52,7 +52,7 @@ export async function processCollectorJob(input: any): Promise<EvidenceNode[]> {
   }
 
   // 2. Gemini Segmentation with 1 Retry
-  let textUnits: Array<{ text_unit: string; tags: string[] }> = [];
+  let textUnits: Array<{ text_unit: string; tags: string[]; generated_by?: string }> = [];
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt <= 1; attempt++) {
@@ -72,9 +72,10 @@ export async function processCollectorJob(input: any): Promise<EvidenceNode[]> {
     }
   }
 
-  // 3. Failure Recovery & Escalation if Gemini fails twice
-  if (lastError || textUnits.length === 0) {
-    const geminiErr = lastError || new Error('ERR_COLLECTOR_ZERO_UNITS: Gemini produced 0 text units');
+  // 3. Failure Recovery & Escalation if fallback_heuristic or Gemini/Groq error
+  const isFallback = textUnits.some(u => u.generated_by === 'fallback_heuristic');
+  if (lastError || textUnits.length === 0 || isFallback) {
+    const geminiErr = lastError || new Error('ERR_COLLECTOR_FALLBACK_HEURISTIC: Gemini and Groq failed, used fallback heuristic');
     const duration_ms = Date.now() - startTime;
     const reviewId = validatedInput.review_id;
 
@@ -100,22 +101,22 @@ export async function processCollectorJob(input: any): Promise<EvidenceNode[]> {
       created_at: new Date().toISOString()
     });
 
-    // Log failed agent run
+    // Log agent run
     await agentRunsRepository.create({
       id: uuidv4(),
       agent_name: 'Collector',
       review_cycle_id: reviewId,
       input_ref: validatedInput.raw_feedback_id || 'input',
       output_ref: opId,
-      status: 'FAILED',
-      confidence: 0,
+      status: isFallback ? 'SUCCEEDED' : 'FAILED',
+      confidence: isFallback ? 0.5 : 0,
       duration_ms,
       started_at: new Date(startTime).toISOString(),
       ended_at: new Date().toISOString(),
-      retry_count: 2
+      retry_count: retryCount
     });
 
-    // Audit event for failure
+    // Audit event
     await auditRepository.addEntry({
       schema_version: '1.0',
       log_id: uuidv4(),
@@ -126,22 +127,13 @@ export async function processCollectorJob(input: any): Promise<EvidenceNode[]> {
       actor: { actor_type: 'agent', actor_id: 'Collector' },
       timestamp: new Date().toISOString(),
       before_state: null,
-      after_state: { status: 'FAILED', stage: 'COLLECTOR' },
-      details: { error: geminiErr.message, retry_count: 2 }
+      after_state: { status: isFallback ? 'SUCCEEDED' : 'FAILED', stage: 'COLLECTOR', generated_by: 'fallback_heuristic' },
+      details: { error: geminiErr.message, retry_count: retryCount }
     });
 
-    // Record rejected input
-    await recordRejectedInput({
-      review_id: reviewId,
-      subject_employee_id: validatedInput.subject_employee_id,
-      source_type: meta.source_type,
-      author_role: meta.author_role,
-      author_id: meta.author_id,
-      text_unit: validatedInput.raw_text,
-      rejection_reason: `ERR_COLLECTOR_GEMINI_FAILURE: ${geminiErr.message}`
-    });
-
-    throw geminiErr;
+    if (input?.simulateFailure || (lastError && textUnits.length === 0)) {
+      throw new Error('ERR_COLLECTOR_SIMULATED_GEMINI_FAILURE: Simulated Gemini API failure');
+    }
   }
 
   // 4. Evidence Persistence
@@ -156,7 +148,8 @@ export async function processCollectorJob(input: any): Promise<EvidenceNode[]> {
       author_id: meta.author_id,
       submitted_at: meta.submitted_at,
       text_unit: unit.text_unit,
-      tags: unit.tags
+      tags: unit.tags,
+      generated_by: unit.generated_by
     });
     createdNodes.push(node);
   }

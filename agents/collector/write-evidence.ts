@@ -35,6 +35,7 @@ export async function writeEvidenceNode(payload: {
   submitted_at: string;
   text_unit: string;
   tags: string[];
+  generated_by?: string;
 }): Promise<EvidenceNode> {
   const truncatedText = payload.text_unit.slice(0, 1999);
 
@@ -51,7 +52,8 @@ export async function writeEvidenceNode(payload: {
     text_unit: truncatedText,
     tags: payload.tags && payload.tags.length > 0 ? payload.tags : ['general'],
     status: 'ACCEPTED',
-    rejection_reason: null
+    rejection_reason: null,
+    generated_by: payload.generated_by
   };
 
   EvidenceNodeSchema.parse(node);

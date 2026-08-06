@@ -19,16 +19,39 @@ export interface JWTPayload {
   exp: number; // Expires at
 }
 
-// Password Hashing using crypto.pbkdf2Sync
+// Password Hashing using crypto.pbkdf2Sync (OWASP PBKDF2-HMAC-SHA512 standard: >=210,000 iterations)
 export function hashPassword(password: string): { hash: string; salt: string } {
   const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
+  const hash = crypto.pbkdf2Sync(password, salt, 210000, 64, 'sha512').toString('hex');
   return { hash, salt };
 }
 
+export function verifyPasswordWithInfo(
+  password: string,
+  storedHash: string,
+  salt: string
+): { isValid: boolean; needsRehash: boolean } {
+  const newHash = crypto.pbkdf2Sync(password, salt, 210000, 64, 'sha512').toString('hex');
+  const newBuf = Buffer.from(newHash, 'hex');
+  const storedBuf = Buffer.from(storedHash, 'hex');
+
+  if (storedBuf.length === newBuf.length && crypto.timingSafeEqual(storedBuf, newBuf)) {
+    return { isValid: true, needsRehash: false };
+  }
+
+  // Fallback check for legacy hashes created with 10,000 iterations
+  const legacyHash = crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
+  const legacyBuf = Buffer.from(legacyHash, 'hex');
+
+  if (storedBuf.length === legacyBuf.length && crypto.timingSafeEqual(storedBuf, legacyBuf)) {
+    return { isValid: true, needsRehash: true };
+  }
+
+  return { isValid: false, needsRehash: false };
+}
+
 export function verifyPassword(password: string, storedHash: string, salt: string): boolean {
-  const hash = crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
-  return crypto.timingSafeEqual(Buffer.from(storedHash, 'hex'), Buffer.from(hash, 'hex'));
+  return verifyPasswordWithInfo(password, storedHash, salt).isValid;
 }
 
 // Base64URL encoding/decoding helper
@@ -94,7 +117,10 @@ export function verifyJWT(token: string): { valid: boolean; payload?: JWTPayload
     .replace(/\+/g, '-')
     .replace(/\//g, '_');
 
-  if (signature !== expectedSignature) {
+  const sigBuf = Buffer.from(signature);
+  const expectedBuf = Buffer.from(expectedSignature);
+
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
     return { valid: false, error: 'Invalid token signature' };
   }
 
@@ -114,7 +140,7 @@ export function verifyJWT(token: string): { valid: boolean; payload?: JWTPayload
 
 // Generate 6-digit numeric verification code
 export function generateVerificationCode(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return crypto.randomInt(100000, 1000000).toString();
 }
 
 // Generate opaque refresh token

@@ -240,14 +240,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onBackToLa
     }
   };
 
-  // Demo Preset Quick Selector
-  const handleSelectPreset = (userEmail: string) => {
-    setEmail(userEmail);
-    setPassword('VeriReview2026!');
-    setErrorMessage(null);
-    setInfoMessage(null);
-  };
-
   return (
     <div className="min-h-screen bg-[var(--color-bg-app)] flex flex-col justify-center items-center p-4 text-[var(--color-text-primary)]">
       
@@ -689,58 +681,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onBackToLa
               </button>
             </div>
           </form>
-        )}
-
-        {/* Demo Preset Accounts Fast-Fill */}
-        {mode === 'login' && (
-          <div className="pt-4 border-t border-[var(--color-border-subtle)] space-y-2">
-            <div className="text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider text-center font-mono">
-              Verified Pre-Seeded Accounts
-            </div>
-            <div className="grid grid-cols-1 gap-2">
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('hr.admin@verireview.ai')}
-                className="text-left p-2.5 rounded-xl bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] hover:border-[#51E2F5]/50 transition-all flex items-center justify-between group"
-              >
-                <div>
-                  <div className="text-xs font-bold text-[var(--color-text-primary)] group-hover:text-[#51E2F5] transition-colors font-display">Eleanor Vance</div>
-                  <div className="text-[10px] text-[var(--color-text-muted)] font-mono">hr.admin@verireview.ai</div>
-                </div>
-                <span className="text-[10px] font-mono font-bold text-[#51E2F5] bg-[#51E2F5]/10 px-2 py-0.5 rounded border border-[#51E2F5]/30">
-                  HR Admin
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('marcus.manager@verireview.ai')}
-                className="text-left p-2.5 rounded-xl bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] hover:border-[#51E2F5]/50 transition-all flex items-center justify-between group"
-              >
-                <div>
-                  <div className="text-xs font-bold text-[var(--color-text-primary)] group-hover:text-[#9DF9EF] transition-colors font-display">Marcus Brody</div>
-                  <div className="text-[10px] text-[var(--color-text-muted)] font-mono">marcus.manager@verireview.ai</div>
-                </div>
-                <span className="text-[10px] font-mono font-bold text-[#9DF9EF] bg-[#9DF9EF]/10 px-2 py-0.5 rounded border border-[#9DF9EF]/30">
-                  Manager
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('alex.employee@verireview.ai')}
-                className="text-left p-2.5 rounded-xl bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] hover:border-[#51E2F5]/50 transition-all flex items-center justify-between group"
-              >
-                <div>
-                  <div className="text-xs font-bold text-[var(--color-text-primary)] group-hover:text-[#FFA8BE] transition-colors font-display">Alex Rivera</div>
-                  <div className="text-[10px] text-[var(--color-text-muted)] font-mono">alex.employee@verireview.ai</div>
-                </div>
-                <span className="text-[10px] font-mono font-bold text-[#FFA8BE] bg-[#FFA8BE]/10 px-2 py-0.5 rounded border border-[#FFA8BE]/30">
-                  Employee
-                </span>
-              </button>
-            </div>
-          </div>
         )}
 
         <div className="text-center text-[11px] text-slate-500 flex items-center justify-center gap-1 pt-2 font-mono">

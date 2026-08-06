@@ -254,7 +254,73 @@ export async function runAuthTests() {
     assert(rbacAllowedRes.status === 200, `HR Admin should be allowed (200), got ${rbacAllowedRes.status}`);
     console.log('   ✅ RBAC role restrictions enforced correctly.');
 
-    console.log('\n🎉 ALL 11 PRODUCTION AUTHENTICATION TESTS PASSED PERFECTLY!\n');
+    // ------------------------------------------------------------------------
+    // 12. Password Hash Upgrade & Legacy Migration Test
+    // ------------------------------------------------------------------------
+    console.log('Test 12: PBKDF2 210,000 Iterations & Legacy 10k Re-hash Migration...');
+    const crypto = await import('crypto');
+    const { hashPassword, verifyPasswordWithInfo } = await import('../lib/auth-crypto.js');
+    const { authRepository } = await import('../repositories/db.js');
+
+    // Test 12a: Verify new hash is created with 210,000 iterations
+    const testPw = 'LegacyMigrationPass2026!';
+    const newHashObj = hashPassword(testPw);
+    const verifyNew = verifyPasswordWithInfo(testPw, newHashObj.hash, newHashObj.salt);
+    assert(verifyNew.isValid === true, 'New hash should be valid');
+    assert(verifyNew.needsRehash === false, 'New 210k hash should not need rehash');
+
+    // Test 12b: Create legacy 10k iteration hash and verify detection
+    const legacySalt = crypto.randomBytes(16).toString('hex');
+    const legacyHash = crypto.pbkdf2Sync(testPw, legacySalt, 10000, 64, 'sha512').toString('hex');
+    const verifyLegacy = verifyPasswordWithInfo(testPw, legacyHash, legacySalt);
+    assert(verifyLegacy.isValid === true, 'Legacy 10k hash should be valid');
+    assert(verifyLegacy.needsRehash === true, 'Legacy 10k hash MUST set needsRehash to true');
+
+    // Test 12c: Inject legacy hash into DB and verify login automatically upgrades it
+    const legacyUserEmail = `legacy.user.${Date.now()}@verireview.ai`;
+    const signupLegacyRes = await fetch(`${baseUrl}/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: legacyUserEmail,
+        password: testPw,
+        full_name: 'Legacy User',
+        role: 'EMPLOYEE'
+      })
+    });
+    const signupLegacyData = await signupLegacyRes.json();
+    const legacyUserId = signupLegacyData.data.user.id;
+
+    // Directly overwrite user's credential in DB with 10k legacy hash
+    await authRepository.updatePassword(legacyUserId, legacyHash, legacySalt);
+
+    // Verify DB currently has 10k legacy hash
+    const credBefore = await authRepository.findCredentialByUserId(legacyUserId);
+    assert(credBefore!.passwordHash === legacyHash, 'Credential in DB should match legacy hash before login');
+
+    // Verify email so user can log in
+    await fetch(`${baseUrl}/verify-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: legacyUserEmail, code: signupLegacyData.data.verificationCode })
+    });
+
+    // Perform login with legacy user - this should succeed AND upgrade the hash in DB to 210k
+    const legacyLoginRes = await fetch(`${baseUrl}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: legacyUserEmail, password: testPw })
+    });
+    assert(legacyLoginRes.status === 200, 'Legacy user login should succeed');
+
+    // Check DB credential again to verify it was re-hashed to 210,000 iterations
+    const credAfter = await authRepository.findCredentialByUserId(legacyUserId);
+    assert(credAfter!.passwordHash !== legacyHash, 'Password hash in DB should be updated after login');
+    const verifyUpgraded = verifyPasswordWithInfo(testPw, credAfter!.passwordHash, credAfter!.salt);
+    assert(verifyUpgraded.isValid === true && verifyUpgraded.needsRehash === false, 'Upgraded hash in DB should now be 210k iterations');
+    console.log('   ✅ PBKDF2 210,000 iterations and legacy 10k re-hash migration verified successfully.');
+
+    console.log('\n🎉 ALL 12 PRODUCTION AUTHENTICATION TESTS PASSED PERFECTLY!\n');
   } finally {
     server.close();
   }

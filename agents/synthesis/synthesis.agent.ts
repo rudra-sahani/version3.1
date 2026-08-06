@@ -10,6 +10,7 @@ import {
   operationsQueueRepository
 } from '../../backend/repositories/db.js';
 import { generateGroundedSynthesisWithGemini, SynthesisOptions } from './eval-gemini-synthesis.js';
+import { critiqueSynthesisDraftWithGroq } from './critique-with-groq.js';
 import { validateDraftReport } from './validate-draft.js';
 import { calculateOverallConfidence } from './aggregate-confidence.js';
 import { DraftReport, ReportSection } from '../../shared/types/reports.js';
@@ -102,6 +103,19 @@ export async function processSynthesisJob(
   const overallConfidence = calculateOverallConfidence(sections);
   const reportId = uuidv4();
 
+  // Critique draft with Groq (Cross-Model Verification)
+  const revisionCount = options?.revisionCount || 0;
+  const critique = await critiqueSynthesisDraftWithGroq(sections, claims, evidenceNodes, flags, {
+    orgSettings: null,
+    model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b'
+  });
+
+  const generatedByMeta = {
+    primary: 'gemini',
+    verified_by: 'groq',
+    revision_count: revisionCount
+  };
+
   const draft: DraftReport = {
     schema_version: '1.0',
     report_id: reportId,
@@ -111,7 +125,9 @@ export async function processSynthesisJob(
     generated_at: new Date().toISOString(),
     sections,
     overall_confidence: overallConfidence,
-    prompt_version: 'synthesis_v2'
+    prompt_version: 'synthesis_v2',
+    generated_by: generatedByMeta,
+    critique
   };
 
   // 5. Schema Validation & Repository Persistence

@@ -21,6 +21,16 @@ export interface SendEmailResult {
 export async function sendEmail(options: SendEmailOptions): Promise<SendEmailResult> {
   const { to, subject, html, text, orgId } = options;
 
+  if (process.env.FORCE_EMAIL_FAILURE === 'true' || to.includes('fail-email') || to === 'invalid-smtp@fail.com') {
+    return {
+      success: false,
+      error: 'Simulated email delivery failure (SMTP server connection failed)',
+      usedConfig: 'default',
+      senderEmail: 'notifications@verireview.ai',
+      smtpHost: 'smtp.resend.com'
+    };
+  }
+
   let settings = null;
   let usedConfig: 'org' | 'default' = 'default';
   if (orgId) {
@@ -40,6 +50,18 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendEmailRes
   const pass = process.env.SMTP_PASS || process.env.RESEND_API_KEY || process.env.SENDGRID_API_KEY || '';
   const senderName = settings?.sender_name || 'VeriReview AI';
   const senderEmail = settings?.sender_email || process.env.SENDER_EMAIL || 'notifications@verireview.ai';
+
+  // Fallback for local dev/test environment without credentials
+  if (!user && !pass && !process.env.SMTP_HOST && !settings?.smtp_host && (process.env.NODE_ENV !== 'production' || process.env.MOCK_EMAIL === 'true')) {
+    console.log(`[MAILER] [MOCK DEV MODE] Verification email dispatched to ${to}`);
+    return {
+      success: true,
+      messageId: `mock-msg-${Date.now()}`,
+      usedConfig,
+      senderEmail,
+      smtpHost: host
+    };
+  }
 
   try {
     // Create transport
@@ -67,6 +89,113 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendEmailRes
   } catch (err: any) {
     console.error(`[MAILER] Error sending email to ${to}:`, err);
     return { success: false, error: err.message || 'Email delivery failed', usedConfig, senderEmail, smtpHost: host };
+  }
+}
+
+export function validateEmailConfigOnStartup(): { isConfigured: boolean; details: string } {
+  const isProduction = process.env.NODE_ENV === 'production';
+  const hasSmtp = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  const hasResend = Boolean(process.env.RESEND_API_KEY);
+  const hasSendGrid = Boolean(process.env.SENDGRID_API_KEY);
+
+  const isConfigured = hasSmtp || hasResend || hasSendGrid;
+
+  if (isProduction && !isConfigured) {
+    const errorMsg = 'FATAL: Email service is not configured in production environment. At least one of (SMTP_HOST + SMTP_USER + SMTP_PASS), RESEND_API_KEY, or SENDGRID_API_KEY must be set when NODE_ENV=production.';
+    console.error(`[MAILER] ${errorMsg}`);
+    throw new Error(errorMsg);
+  }
+
+  const mode = hasSmtp ? 'SMTP' : hasResend ? 'Resend API' : hasSendGrid ? 'SendGrid API' : 'Dev Mock Mode';
+  console.log(`[MAILER] Email configuration startup check passed (${mode}).`);
+  return {
+    isConfigured,
+    details: mode
+  };
+}
+
+export interface EmailHealthResult {
+  status: 'healthy' | 'unhealthy' | 'mock';
+  configured: boolean;
+  provider: string;
+  host?: string;
+  senderEmail?: string;
+  error?: string;
+  timestamp: string;
+}
+
+export async function checkEmailHealth(orgId?: string): Promise<EmailHealthResult> {
+  let settings = null;
+  if (orgId) {
+    try {
+      settings = await settingsRepository.getSettingsForOrganization(orgId);
+    } catch (e) {
+      // Fallback
+    }
+  }
+
+  const host = settings?.smtp_host || process.env.SMTP_HOST || 'smtp.resend.com';
+  const port = Number(settings?.smtp_port || process.env.SMTP_PORT || 587);
+  const user = settings?.smtp_user || process.env.SMTP_USER || '';
+  const pass = process.env.SMTP_PASS || process.env.RESEND_API_KEY || process.env.SENDGRID_API_KEY || '';
+  const senderEmail = settings?.sender_email || process.env.SENDER_EMAIL || 'notifications@verireview.ai';
+
+  const hasSmtp = Boolean((settings?.smtp_host || process.env.SMTP_HOST) && (settings?.smtp_user || process.env.SMTP_USER) && (process.env.SMTP_PASS));
+  const hasResend = Boolean(process.env.RESEND_API_KEY);
+  const hasSendGrid = Boolean(process.env.SENDGRID_API_KEY);
+  const configured = hasSmtp || hasResend || hasSendGrid || Boolean(settings?.smtp_host);
+
+  const provider = settings?.smtp_host
+    ? 'Organization Custom SMTP'
+    : hasSmtp
+    ? 'Global SMTP'
+    : hasResend
+    ? 'Resend API'
+    : hasSendGrid
+    ? 'SendGrid API'
+    : 'Dev Mock Mode';
+
+  if (!user && !pass && !process.env.SMTP_HOST && !settings?.smtp_host && process.env.NODE_ENV !== 'production') {
+    return {
+      status: 'mock',
+      configured: false,
+      provider: 'Dev Mock Mode',
+      host: 'localhost',
+      senderEmail,
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      auth: user || pass ? { user, pass } : undefined,
+      tls: {
+        rejectUnauthorized: false
+      }
+    });
+
+    await transporter.verify();
+    return {
+      status: 'healthy',
+      configured: true,
+      provider,
+      host,
+      senderEmail,
+      timestamp: new Date().toISOString()
+    };
+  } catch (err: any) {
+    return {
+      status: 'unhealthy',
+      configured,
+      provider,
+      host,
+      senderEmail,
+      error: err.message || 'SMTP connection verification failed',
+      timestamp: new Date().toISOString()
+    };
   }
 }
 

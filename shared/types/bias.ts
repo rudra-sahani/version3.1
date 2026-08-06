@@ -12,4 +12,5 @@ export interface BiasFlag {
   evidence_refs: string[];
   detector_type: 'deterministic' | 'llm_assisted';
   check_status: 'COMPLETED' | 'CHECK_UNAVAILABLE';
+  generated_by?: string;
 }

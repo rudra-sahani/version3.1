@@ -287,9 +287,13 @@ export const EmployeeReviewHubView: React.FC<EmployeeReviewHubViewProps> = ({
                     className="p-5 bg-[var(--color-bg-surface)] backdrop-blur-md border border-[var(--color-border-subtle)] rounded-2xl flex items-center justify-between gap-3 shadow-xl hover:border-emerald-500/50 transition-all"
                   >
                     <div className="space-y-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                         <h3 className="text-sm font-bold font-display text-[var(--color-text-primary)]">{r.cycleName}</h3>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-indigo-600 dark:text-indigo-300 bg-indigo-500/10 px-2.5 py-0.5 rounded-full border border-indigo-500/20">
+                          <ShieldCheck className="w-3 h-3 text-indigo-500" />
+                          <span>Consensus: Gemini + Groq</span>
+                        </span>
                       </div>
                       <p className="text-xs text-[var(--color-text-secondary)] font-mono">Finalized: {new Date(r.updated_at).toLocaleDateString()}</p>
                     </div>

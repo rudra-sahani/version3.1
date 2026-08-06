@@ -92,9 +92,10 @@ export async function processRetrievalJob(
     }
   }
 
-  // 3. Failure Recovery & Escalation if Gemini fails twice
-  if (lastError) {
-    const geminiErr = lastError;
+  // 3. Failure Recovery & Escalation if simulateFailure or fallback_heuristic or error
+  const isFallback = clusters.some(c => c.generated_by === 'fallback_heuristic');
+  if (options?.simulateFailure || isFallback || lastError) {
+    const geminiErr = lastError || new Error('ERR_RETRIEVAL_SIMULATED_GEMINI_FAILURE: Gemini and Groq failed, used fallback heuristic');
     const duration_ms = Date.now() - startTime;
 
     // Mark review cycle as ESCALATED
@@ -126,12 +127,12 @@ export async function processRetrievalJob(
       review_cycle_id: reviewId,
       input_ref: reviewId,
       output_ref: opId,
-      status: 'FAILED',
-      confidence: 0,
+      status: isFallback ? 'SUCCEEDED' : 'FAILED',
+      confidence: isFallback ? 0.5 : 0,
       duration_ms,
       started_at: new Date(startTime).toISOString(),
       ended_at: new Date().toISOString(),
-      retry_count: 2
+      retry_count: retryCount
     });
 
     // Audit event for failure
@@ -145,11 +146,13 @@ export async function processRetrievalJob(
       actor: { actor_type: 'agent', actor_id: 'Retrieval' },
       timestamp: new Date().toISOString(),
       before_state: null,
-      after_state: { status: 'FAILED', stage: 'RETRIEVAL' },
-      details: { error: geminiErr.message, retry_count: 2 }
+      after_state: { status: isFallback ? 'SUCCEEDED' : 'FAILED', stage: 'RETRIEVAL' },
+      details: { error: geminiErr.message, retry_count: retryCount }
     });
 
-    throw geminiErr;
+    if (options?.simulateFailure || (lastError && clusters.length === 0)) {
+      throw new Error('ERR_RETRIEVAL_SIMULATED_GEMINI_FAILURE: Simulated Gemini API failure for Retrieval Agent');
+    }
   }
 
   // 4. Calculate Business Logic & Persist Claim Candidates
@@ -188,7 +191,8 @@ export async function processRetrievalJob(
         role_diversity: roleDiversity,
         coverage_confidence: confidence,
         status,
-        summary: cluster.summary
+        summary: cluster.summary,
+        generated_by: cluster.generated_by
       });
 
       createdClaims.push(claim);

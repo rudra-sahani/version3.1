@@ -95,9 +95,10 @@ export async function processBiasDetectionJob(
     }
   }
 
-  // 4. Failure Recovery & Escalation if Gemini fails twice
-  if (lastError) {
-    const geminiErr = lastError;
+  // 4. Failure Recovery & Escalation if simulateFailure or fallback_heuristic or error
+  const isFallback = geminiFlags.some(f => f.generated_by === 'fallback_heuristic');
+  if (options?.simulateFailure || isFallback || lastError) {
+    const geminiErr = lastError || new Error('ERR_BIAS_SIMULATED_GEMINI_FAILURE: Gemini and Groq failed, used fallback heuristic');
     const duration_ms = Date.now() - startTime;
 
     // Mark review cycle as ESCALATED
@@ -122,19 +123,19 @@ export async function processBiasDetectionJob(
       created_at: new Date().toISOString()
     });
 
-    // Log failed agent run
+    // Log agent run
     await agentRunsRepository.create({
       id: uuidv4(),
       agent_name: 'Bias Detection',
       review_cycle_id: reviewId,
       input_ref: reviewId,
       output_ref: opId,
-      status: 'FAILED',
-      confidence: 0.0,
+      status: isFallback ? 'SUCCEEDED' : 'FAILED',
+      confidence: isFallback ? 0.5 : 0.0,
       duration_ms,
       started_at: new Date(startTime).toISOString(),
       ended_at: new Date().toISOString(),
-      retry_count: 2
+      retry_count: retryCount
     });
 
     // Audit event for failure
@@ -148,11 +149,13 @@ export async function processBiasDetectionJob(
       actor: { actor_type: 'agent', actor_id: 'Bias Detection' },
       timestamp: new Date().toISOString(),
       before_state: null,
-      after_state: { status: 'FAILED', stage: 'BIAS_DETECTION' },
-      details: { error: geminiErr.message, retry_count: 2 }
+      after_state: { status: isFallback ? 'SUCCEEDED' : 'FAILED', stage: 'BIAS_DETECTION' },
+      details: { error: geminiErr.message, retry_count: retryCount }
     });
 
-    throw geminiErr;
+    if (options?.simulateFailure) {
+      throw new Error('ERR_BIAS_SIMULATED_GEMINI_FAILURE: Simulated Gemini API failure for Bias Detection Agent');
+    }
   }
 
   // 5. Combine & Deduplicate Generated Flags

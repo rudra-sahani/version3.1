@@ -2,11 +2,13 @@ import { GoogleGenAI, Type } from '@google/genai';
 import fs from 'fs';
 import path from 'path';
 import { settingsRepository } from '../../backend/repositories/settings.repository.js';
+import { generateWithGroq } from '../../backend/lib/groq-client.js';
 
 export interface GeminiThemeCluster {
   theme: string;
   evidence_ids: string[];
   summary: string;
+  generated_by?: string;
 }
 
 let promptCache: string | null = null;
@@ -36,14 +38,6 @@ export async function clusterEvidenceWithGemini(
   }>,
   options?: { simulateFailure?: boolean; simulateTimeout?: boolean; orgId?: string; organization_id?: string }
 ): Promise<GeminiThemeCluster[]> {
-  if (options?.simulateFailure) {
-    throw new Error('ERR_RETRIEVAL_SIMULATED_GEMINI_FAILURE: Simulated Gemini API failure for Retrieval Agent');
-  }
-
-  if (options?.simulateTimeout) {
-    throw new Error('ERR_RETRIEVAL_TIMEOUT: Gemini API request timed out');
-  }
-
   if (evidenceNodes.length === 0) {
     return [];
   }
@@ -60,21 +54,6 @@ export async function clusterEvidenceWithGemini(
     }
   }
 
-  const apiKey = settings?.ai_api_key_encrypted || process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY' || apiKey === 'AI_STUDIO_KEY_STUB') {
-    return heuristicClustering(evidenceNodes);
-  }
-
-  const modelName = settings?.ai_model || 'gemini-2.5-flash';
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build'
-      }
-    }
-  });
-
   const systemInstruction = getRetrievalPrompt();
 
   const formattedNodes = evidenceNodes.map(n => ({
@@ -86,71 +65,93 @@ export async function clusterEvidenceWithGemini(
     tags: n.tags
   }));
 
-  const config: any = {
-    systemInstruction,
-    responseMimeType: 'application/json',
-    responseSchema: {
-      type: Type.OBJECT,
-      properties: {
-        themes: {
-          type: Type.ARRAY,
-          description: 'Array of performance theme clusters grounded in evidence.',
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              theme: {
-                type: Type.STRING,
-                description: 'Coherent performance theme title (e.g. Leadership, Technical Execution).'
-              },
-              evidence_ids: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-                description: 'List of supporting evidence_ids from input.'
-              },
-              summary: {
-                type: Type.STRING,
-                description: 'Concise summary of observation grounded in the supporting evidence.'
-              }
-            },
-            required: ['theme', 'evidence_ids', 'summary']
-          }
-        }
-      },
-      required: ['themes']
-    }
-  };
+  const userPrompt = `Analyze the following performance evidence items and group them into coherent performance themes.\n\nEvidence Items:\n${JSON.stringify(formattedNodes, null, 2)}`;
 
-  if (settings?.ai_temperature !== undefined && settings?.ai_temperature !== null) {
-    config.temperature = Number(settings.ai_temperature);
-  }
-  if (settings?.ai_max_tokens !== undefined && settings?.ai_max_tokens !== null) {
-    config.maxOutputTokens = Number(settings.ai_max_tokens);
-  }
+  let geminiSuccess = false;
+  let geminiErrMsg = '';
+  let groqErrMsg = '';
+  let groundedClusters: GeminiThemeCluster[] = [];
 
-  let responseText = '';
+  // STEP 1: Primary Gemini Attempt
   try {
+    if (options?.simulateFailure) {
+      throw new Error('ERR_RETRIEVAL_SIMULATED_GEMINI_FAILURE: Simulated Gemini API failure for Retrieval Agent');
+    }
+
+    if (options?.simulateTimeout) {
+      throw new Error('ERR_RETRIEVAL_TIMEOUT: Gemini API request timed out');
+    }
+
+    const apiKey = settings?.ai_api_key_encrypted || process.env.GEMINI_API_KEY;
+    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY' || apiKey === 'AI_STUDIO_KEY_STUB') {
+      throw new Error('Gemini API key unavailable or placeholder stub');
+    }
+
+    const modelName = settings?.ai_model || 'gemini-2.0-flash';
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build'
+        }
+      }
+    });
+
+    const config: any = {
+      systemInstruction,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          themes: {
+            type: Type.ARRAY,
+            description: 'Array of performance theme clusters grounded in evidence.',
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                theme: {
+                  type: Type.STRING,
+                  description: 'Coherent performance theme title (e.g. Leadership, Technical Execution).'
+                },
+                evidence_ids: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description: 'List of supporting evidence_ids from input.'
+                },
+                summary: {
+                  type: Type.STRING,
+                  description: 'Concise summary of observation grounded in the supporting evidence.'
+                }
+              },
+              required: ['theme', 'evidence_ids', 'summary']
+            }
+          }
+        },
+        required: ['themes']
+      }
+    };
+
+    if (settings?.ai_temperature !== undefined && settings?.ai_temperature !== null) {
+      config.temperature = Number(settings.ai_temperature);
+    }
+    if (settings?.ai_max_tokens !== undefined && settings?.ai_max_tokens !== null) {
+      config.maxOutputTokens = Number(settings.ai_max_tokens);
+    }
+
     const response = await ai.models.generateContent({
       model: modelName,
-      contents: `Analyze the following performance evidence items and group them into coherent performance themes.\n\nEvidence Items:\n${JSON.stringify(formattedNodes, null, 2)}`,
+      contents: userPrompt,
       config
     });
 
-    responseText = response.text?.trim() || '';
-  } catch (err: any) {
-    console.warn('[Retrieval Agent] Gemini API call unavailable, falling back to heuristic clustering:', err.message);
-    return heuristicClustering(evidenceNodes);
-  }
+    const responseText = response.text?.trim() || '';
+    if (!responseText) {
+      throw new Error('ERR_RETRIEVAL_EMPTY_GEMINI_RESPONSE: Gemini returned an empty response');
+    }
 
-  if (!responseText) {
-    throw new Error('ERR_RETRIEVAL_EMPTY_GEMINI_RESPONSE: Gemini returned an empty response');
-  }
-
-  try {
     const parsed = JSON.parse(responseText);
     const rawThemes: GeminiThemeCluster[] = Array.isArray(parsed.themes) ? parsed.themes : [];
 
-    // STRICT GROUNDING FILTER: Retain only evidence_ids that exist in the input evidence nodes
-    const groundedClusters: GeminiThemeCluster[] = [];
     for (const item of rawThemes) {
       if (!item.theme || !Array.isArray(item.evidence_ids)) continue;
 
@@ -159,15 +160,80 @@ export async function clusterEvidenceWithGemini(
         groundedClusters.push({
           theme: item.theme.trim(),
           evidence_ids: groundedIds,
-          summary: item.summary ? item.summary.trim() : item.theme.trim()
+          summary: item.summary ? item.summary.trim() : item.theme.trim(),
+          generated_by: 'gemini'
         });
       }
     }
 
-    return groundedClusters;
-  } catch (err: any) {
-    throw new Error(`ERR_RETRIEVAL_INVALID_JSON: Failed to parse Gemini response: ${err.message}`);
+    if (groundedClusters.length > 0) {
+      geminiSuccess = true;
+    } else {
+      throw new Error('ERR_RETRIEVAL_NO_GROUNDED_THEMES: Gemini produced 0 grounded themes');
+    }
+  } catch (geminiErr: any) {
+    geminiErrMsg = geminiErr.message;
+    console.warn(`[Retrieval Agent] Gemini API call failed (${geminiErr.message}). Attempting failover retry via Groq (openai/gpt-oss-120b)...`);
   }
+
+  if (geminiSuccess && groundedClusters.length > 0) {
+    return groundedClusters;
+  }
+
+  // STEP 2: Failover Retry via Groq (openai/gpt-oss-120b)
+  try {
+    const groqSchema = {
+      type: 'object',
+      properties: {
+        themes: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              theme: { type: 'string' },
+              evidence_ids: { type: 'array', items: { type: 'string' } },
+              summary: { type: 'string' }
+            },
+            required: ['theme', 'evidence_ids', 'summary']
+          }
+        }
+      },
+      required: ['themes']
+    };
+
+    const groqRes = await generateWithGroq<{ themes: Array<{ theme: string; evidence_ids: string[]; summary: string }> }>(
+      systemInstruction,
+      userPrompt,
+      groqSchema,
+      { settings, model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b' }
+    );
+
+    const rawThemes = groqRes.data?.themes || [];
+    const groqClusters: GeminiThemeCluster[] = [];
+    for (const item of rawThemes) {
+      if (!item.theme || !Array.isArray(item.evidence_ids)) continue;
+      const groundedIds = item.evidence_ids.filter(id => validIds.has(id));
+      if (groundedIds.length > 0) {
+        groqClusters.push({
+          theme: item.theme.trim(),
+          evidence_ids: groundedIds,
+          summary: item.summary ? item.summary.trim() : item.theme.trim(),
+          generated_by: 'groq_failover'
+        });
+      }
+    }
+
+    if (groqClusters.length > 0) {
+      console.log(`[Retrieval Agent] Groq failover retry succeeded (${groqClusters.length} grounded themes).`);
+      return groqClusters;
+    }
+  } catch (groqErr: any) {
+    groqErrMsg = groqErr.message;
+    console.warn(`[Retrieval Agent] Groq failover retry failed (${groqErr.message}). Escalating to human operations queue...`);
+  }
+
+  // STEP 3: Fall back to heuristic clustering
+  return heuristicClustering(evidenceNodes);
 }
 
 function heuristicClustering(
@@ -201,6 +267,7 @@ function heuristicClustering(
   return Object.entries(groups).map(([theme, items]) => ({
     theme,
     evidence_ids: items.map(i => i.evidence_id),
-    summary: items.map(i => i.text_unit).join(' ')
+    summary: items.map(i => i.text_unit).join(' '),
+    generated_by: 'fallback_heuristic'
   }));
 }

@@ -1,4 +1,4 @@
-import { initializeDatabasePool } from '../repositories/pg-client.js';
+import { initializeDatabasePool, seedPgDatabase } from '../repositories/pg-client.js';
 import { reviewCycleBuilderService } from '../services/review-cycle-builder.service.js';
 import { reviewCyclesRepository } from '../repositories/review-cycles.repository.js';
 import { reviewsRepository, usersRepository, auditRepository } from '../repositories/db.js';
@@ -6,8 +6,9 @@ import { reviewsRepository, usersRepository, auditRepository } from '../reposito
 async function runReviewCyclesTests() {
   console.log('🧪 Starting Enterprise Review Cycle Builder & Review Lifecycle Tests...\n');
 
-  // Initialize in-memory database
+  // Initialize in-memory database and seed test data
   initializeDatabasePool();
+  seedPgDatabase();
 
   // Find HR Admin for creator ID
   const hrUser = await usersRepository.findByEmail('hr.admin@verireview.ai');

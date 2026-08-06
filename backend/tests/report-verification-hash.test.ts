@@ -1,6 +1,6 @@
 import assert from 'assert';
 import crypto from 'crypto';
-import { initializeDatabasePool } from '../repositories/pg-client.js';
+import { initializeDatabasePool, seedPgDatabase } from '../repositories/pg-client.js';
 import { reportsRepository, computeReportVerificationHash } from '../repositories/reports.repository.js';
 import { analyticsService } from '../services/analytics.service.ts';
 import { usersRepository } from '../repositories/db.js';
@@ -9,8 +9,9 @@ import { DraftReport, FinalReport } from '../../shared/types/reports.js';
 async function testReportVerificationHash() {
   console.log('🧪 Starting Cryptographic Report Verification Hash Test Suite...\n');
 
-  // Initialize in-memory database
+  // Initialize in-memory database and seed test data
   initializeDatabasePool();
+  seedPgDatabase();
 
   // Test 1: Verify computeReportVerificationHash produces deterministic SHA-256 hash
   console.log('[Test 1] Testing computeReportVerificationHash algorithm...');

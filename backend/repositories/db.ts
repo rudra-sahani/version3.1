@@ -26,6 +26,7 @@ import { invitationRepository } from './invitation.repository.js';
 import { designationsRepository } from './designations.repository.js';
 import { workforceImportRepository } from './workforce-import.repository.js';
 import { settingsRepository } from './settings.repository.js';
+import { evidenceRequestsRepository, DbEvidenceRequest } from './evidence-requests.repository.js';
 
 export interface DbUser extends UserProfile {
   password_hash?: string;
@@ -217,5 +218,7 @@ export {
   invitationRepository,
   designationsRepository,
   workforceImportRepository,
-  settingsRepository
+  settingsRepository,
+  evidenceRequestsRepository,
+  type DbEvidenceRequest
 };

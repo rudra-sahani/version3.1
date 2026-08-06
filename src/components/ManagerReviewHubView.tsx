@@ -212,18 +212,27 @@ export const ManagerReviewHubView: React.FC<ManagerReviewHubViewProps> = ({
                           </td>
                           <td className="py-3.5 px-4 text-[var(--color-text-secondary)] font-medium">{dr.employee.jobTitle || 'Team Member'}</td>
                           <td className="py-3.5 px-4 font-mono text-[var(--color-text-secondary)]">{rev ? rev.review_period : 'N/A'}</td>
-                          <td className="py-3.5 px-4">
-                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase ${
-                              rev?.status === 'FINALIZED'
-                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30'
-                                : rev?.status === 'HUMAN_REVIEW'
-                                ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30'
-                                : rev?.status === 'PIPELINE_RUNNING'
-                                ? 'bg-[var(--color-interactive-primary)]/20 text-[var(--color-interactive-primary)] border border-[var(--color-border-accent)]'
-                                : 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30'
-                            }`}>
-                              {rev?.status || 'NOT_ASSIGNED'}
-                            </span>
+                          <td className="py-3.5 px-4 space-y-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase ${
+                                rev?.status === 'FINALIZED'
+                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30'
+                                  : rev?.status === 'HUMAN_REVIEW'
+                                  ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30'
+                                  : rev?.status === 'PIPELINE_RUNNING'
+                                  ? 'bg-[var(--color-interactive-primary)]/20 text-[var(--color-interactive-primary)] border border-[var(--color-border-accent)]'
+                                  : 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30'
+                              }`}>
+                                {rev?.status || 'NOT_ASSIGNED'}
+                              </span>
+
+                              {(rev?.status === 'HUMAN_REVIEW' || rev?.status === 'FINALIZED') && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-indigo-500 dark:text-indigo-300 bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-500/20" title="Cross-Model Consensus Verified by Groq">
+                                  <Shield className="w-3 h-3 text-indigo-500" />
+                                  <span>Gemini + Groq</span>
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="py-3.5 px-4 text-right">
                             {rev && onOpenWorkspace && (

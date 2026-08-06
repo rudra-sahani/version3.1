@@ -10,4 +10,5 @@ export interface ClaimCandidate {
   coverage_confidence: number;
   status: 'SUFFICIENT' | 'INSUFFICIENT_EVIDENCE';
   summary?: string;
+  generated_by?: string;
 }
